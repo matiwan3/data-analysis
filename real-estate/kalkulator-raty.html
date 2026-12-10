@@ -1,3 +1,5 @@
+---
+---
 <!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -12,7 +14,7 @@
     --border: rgba(255,255,255,0.08);
     --text: #f1f3f5;
     --muted: #8b92a0;
-    --accent: #22c55e;
+    --accent: #d4af37;
     --accent2: #4f8dff;
     --danger: #ff6b6b;
   }
@@ -20,7 +22,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Times New Roman", Times, serif;
     margin: 0;
     padding: 24px 16px 60px;
   }
@@ -90,7 +92,7 @@
   .summary .stat .value { font-size: 1.4em; font-weight: 700; }
   .summary .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 4px; }
   .stat.highlight .value { color: var(--accent); }
-  .stat.saving .value { color: #22c55e; }
+  .stat.saving .value { color: #d4af37; }
 
   .chart-wrap {
     background: var(--card);
@@ -117,29 +119,12 @@
   .legend { display:flex; gap:18px; font-size:0.8em; color:var(--muted); margin-bottom:8px; flex-wrap:wrap; }
   .legend span { display:flex; align-items:center; gap:6px; }
   .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
-  .site-nav {
-    display: flex;
-    justify-content: center;
-    gap: 20px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
-  }
-  .site-nav a {
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 0.95em;
-    font-weight: 600;
-  }
-  .site-nav a:hover { color: var(--accent2); }
 </style>
+{% include site-header-style.html %}
 </head>
 <body>
 <div class="container">
-  <nav class="site-nav">
-    <a href="../">Strona główna</a>
-    <a href="../#narzedzia">Narzędzia</a>
-  </nav>
+  {% include site-header.html %}
   <h1>Kalkulator raty kredytu hipotecznego</h1>
   <div class="subtitle">Symulacja spadku raty i kapitału z uwzględnieniem comiesięcznych nadpłat</div>
 
@@ -172,7 +157,7 @@
 
   <div class="chart-wrap">
     <div class="legend">
-      <span><span class="dot" style="background:#22c55e"></span>Pozostały kapitał — bez nadpłat</span>
+      <span><span class="dot" style="background:#d4af37"></span>Pozostały kapitał — bez nadpłat</span>
       <span><span class="dot" style="background:#4f8dff"></span>Pozostały kapitał — z nadpłatą</span>
     </div>
     <canvas id="balanceChart"></canvas>
@@ -337,7 +322,7 @@ function calculate() {
     data: {
       labels,
       datasets: [
-        { label: 'Bez nadpłat', data: baseData, borderColor: '#22c55e', backgroundColor: 'transparent', tension: 0.15, pointRadius: 0 },
+        { label: 'Bez nadpłat', data: baseData, borderColor: '#d4af37', backgroundColor: 'transparent', tension: 0.15, pointRadius: 0 },
         { label: 'Z nadpłatą', data: overData, borderColor: '#4f8dff', backgroundColor: 'transparent', tension: 0.15, pointRadius: 0 }
       ]
     },

@@ -12,14 +12,14 @@
     --border: rgba(255,255,255,0.08);
     --text: #f1f3f5;
     --muted: #8b92a0;
-    --accent: #22c55e;
+    --accent: #d4af37;
     --accent2: #4f8dff;
   }
   * { box-sizing: border-box; }
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Times New Roman", Times, serif;
     margin: 0;
     padding: 24px 16px 60px;
     line-height: 1.65;
@@ -29,21 +29,7 @@
     margin: 0 auto;
   }
 
-  .site-nav {
-    display: flex;
-    justify-content: center;
-    gap: 20px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
-  }
-  .site-nav a {
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 0.95em;
-    font-weight: 600;
-  }
-  .site-nav a:hover { color: var(--accent2); }
+  
   #title { margin-bottom: 30px; text-align: center; }
   #title h1 {
     font-size: 2.6em;
@@ -165,6 +151,11 @@
   }
   footer.site-footer-custom .social a:hover { color: var(--accent); }
 
+  .tool-card-soon { opacity: 0.7; cursor: default; }
+  .tool-card-soon .tool-cta { color: var(--muted); }
+
+  h2, h3 { text-transform: uppercase; letter-spacing: 0.05em; }
+
   .tools-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -190,29 +181,17 @@
   .tool-card .tool-desc { color: var(--muted); font-size: 0.88em; line-height: 1.5; }
   .tool-card .tool-cta { color: var(--accent); font-size: 0.85em; font-weight: 600; margin-top: 14px; display: inline-block; }
 </style>
+{% include site-header-style.html %}
 </head>
 <body>
 <div class="wrapper">
 <section>
-<nav class="site-nav">
-  <a href="{{ '/' | relative_url }}">Strona główna</a>
-  <a href="{{ '/' | relative_url }}#narzedzia">Narzędzia</a>
-</nav>
-<div id="title">
-<h1>{{ site.title | default: site.github.repository_name }}</h1>
-<p>{{ site.tagline | default: site.description | default: site.github.project_tagline }}</p>
-<hr>
-</div>
-
+{% include site-header.html %}
 {{ content }}
 
 <footer class="site-footer-custom">
-  <div class="footer-links">
-    <a href="{{ '/archiwum/' | relative_url }}">Archiwum (dawne projekty i treści)</a>
-  </div>
   <div class="social">
     <a href="https://www.linkedin.com/in/matwandz/" target="_blank"><i class="fa-brands fa-linkedin"></i></a>
-    <a href="https://www.youtube.com/channel/UC3zCsmmnayvJ_pNMImkqAVA" target="_blank"><i class="fa-brands fa-youtube"></i></a>
     <a href="https://github.com/matiwan3/data-analysis" target="_blank"><i class="fa-brands fa-github"></i></a>
   </div>
 </footer>
