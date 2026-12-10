@@ -1,0 +1,408 @@
+---
+---
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model finansowy e-commerce — FP&A</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --card: #15161d;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f3f5;
+    --muted: #8b92a0;
+    --accent: #d4af37;
+    --accent2: #4f8dff;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Times New Roman", Times, serif;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 36px 0 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 1em; max-width: 820px; line-height: 1.5; }
+  button, input, select { font-family: inherit; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; font-size: 0.95em; font-weight: 600;
+    border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent); color: #0a0b0f; }
+  .btn.ghost { border-color: var(--border); color: var(--muted); }
+  .btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .panel h3 { margin: 14px 0 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .sticky { position: sticky; top: 12px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl .row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88em; line-height: 1.25; }
+  .ctl .row .val { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat .value { font-size: 1.35em; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 2px; }
+  .stat .delta { font-size: 0.75em; margin-top: 4px; color: var(--muted); }
+  .stat .delta.up { color: var(--accent); }
+  .stat .delta.down { color: var(--danger); }
+  .stat.hl .value { color: var(--accent); }
+  .neg { color: var(--danger) !important; }
+
+  .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .chart-wrap h4 { margin: 0 0 2px; font-size: 1em; }
+  .chart-wrap .note { color: var(--muted); font-size: 0.8em; margin-bottom: 10px; }
+  .chart-box { position: relative; height: 320px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.key td { font-weight: 700; background: rgba(212,175,55,0.07); }
+  tr.key td:last-child, tr.key td:nth-child(2) { color: var(--accent); }
+  td.base { color: var(--muted); }
+  .sens td, .sens th { text-align: center; padding: 7px 8px; font-size: 0.85em; }
+  .sens td.rowh { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; }
+  .sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+  .foot { color: var(--muted); font-size: 0.82em; margin-top: 30px; line-height: 1.5; }
+</style>
+{% include site-header-style.html %}
+</head>
+<body>
+<div class="container">
+  {% include site-header.html %}
+
+  <h1>E-commerce — model rentowności i punktu rentowności (BEP)</h1>
+  <div class="subtitle">
+    Interaktywna wersja modelu Excel: marża I i II (contribution margin), EBIT, próg rentowności oraz analiza wrażliwości.
+    Przesuń suwaki, a tabele i wykresy przeliczą się na żywo. Dane bazowe pochodzą z arkusza „Projekt e-commerce”.
+  </div>
+  <div class="actions">
+    <a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/1zrXRgLidx4AGVmkcMYY07aySDyQGLQrQH9uIXe7WktE/edit?usp=sharing">Otwórz model w Excelu / Google Sheets ↗</a>
+    <button class="btn ghost" id="reset" type="button">Przywróć wartości domyślne</button>
+  </div>
+
+  <div class="layout">
+    <aside class="panel sticky" id="controls"></aside>
+
+    <main>
+      <div class="summary" id="kpis"></div>
+
+      <div class="chart-wrap">
+        <h4>Od przychodu netto do zysku operacyjnego (EBIT)</h4>
+        <div class="note">Wykres wodospadowy: jak kolejne koszty „zjadają” przychód po zwrotach.</div>
+        <div class="chart-box"><canvas id="cWaterfall"></canvas></div>
+      </div>
+
+      <div class="two">
+        <div class="chart-wrap">
+          <h4>Próg rentowności (BEP)</h4>
+          <div class="note">Marża II vs koszty stałe (bieżące) w zależności od liczby zamówień.</div>
+          <div class="chart-box"><canvas id="cBep"></canvas></div>
+        </div>
+        <div class="chart-wrap">
+          <h4>Struktura przychodu netto</h4>
+          <div class="note">Na co idzie każda złotówka przychodu.</div>
+          <div class="chart-box"><canvas id="cMix"></canvas></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <h2>Model — założenia</h2>
+  <div class="table-wrap"><table id="tAssump"></table></div>
+
+  <h2>Model — marża i próg rentowności</h2>
+  <div class="table-wrap"><table id="tPnl"></table></div>
+
+  <h2>Analiza wrażliwości: EBIT (zł / mies.)</h2>
+  <div class="note" style="color:var(--muted);font-size:0.85em;margin:-6px 0 10px">
+    Zmiana średniej wartości koszyka (AOV, kolumny) i kosztu pozyskania zamówienia (CAC, wiersze) względem bieżących założeń. Obramowana komórka = bieżący scenariusz.
+  </div>
+  <div class="table-wrap"><table class="sens" id="tSens"></table></div>
+
+  <h2>Projekcja 12 miesięcy</h2>
+  <div class="chart-wrap">
+    <div class="note">Rozszerzenie modelu: stały miesięczny wzrost liczby zamówień; koszty stałe rosną częściowo wraz z wolumenem (udziały w panelu). EBIT miesięczny i narastający.</div>
+    <div class="ctl" style="max-width:420px"><div class="row"><span>Miesięczny wzrost liczby zamówień</span><span class="val" id="gVal"></span></div>
+      <input type="range" id="growth" min="-5" max="10" step="0.5" value="2"></div>
+    <div class="chart-box"><canvas id="cProj"></canvas></div>
+  </div>
+
+  <div class="foot">
+    Model ma charakter ilustracyjny. Koszty stałe rosną z wolumenem zamówień: część wspólna + część skalująca się (udziały edytowalne; to założenia modelu, nie dane z Excela). Przychód netto = sprzedaż brutto − zwroty; marża I = przychód netto − (COGS + pakowanie i wysyłka + obsługa zwrotów + prowizje);
+    marża II = marża I − marketing (CAC); EBIT = marża II − koszty stałe; BEP (zamówienia) = koszty stałe / marża II na złożone zamówienie.
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFS = [
+    { g: 'Wolumen i koszyk', items: [
+      { id: 'orders', label: 'Liczba złożonych zamówień (mies.)', min: 200, max: 3000, step: 50, base: 1000, f: 'int' },
+      { id: 'aov', label: 'Średnia wartość koszyka netto (AOV)', min: 150, max: 800, step: 5, base: 380, f: 'zl' },
+      { id: 'ret', label: 'Stopa zwrotów', min: 0, max: 0.3, step: 0.005, base: 0.08, f: 'pct' } ] },
+    { g: 'Koszty zmienne', items: [
+      { id: 'cogs', label: 'COGS (% ceny sprzedaży)', min: 0.3, max: 0.8, step: 0.005, base: 0.52, f: 'pct' },
+      { id: 'pack', label: 'Pakowanie (zł / wysyłkę)', min: 0, max: 20, step: 0.5, base: 6, f: 'zl1' },
+      { id: 'ship', label: 'Dopłata do wysyłki (zł / paczkę)', min: 0, max: 30, step: 0.5, base: 9, f: 'zl1' },
+      { id: 'retc', label: 'Obsługa zwrotu (zł / zwrot)', min: 0, max: 60, step: 1, base: 22, f: 'zl' },
+      { id: 'comm', label: 'Prowizja bramki / marketplace', min: 0, max: 0.06, step: 0.001, base: 0.025, f: 'pct1' },
+      { id: 'cac', label: 'CAC — koszt pozyskania zamówienia', min: 10, max: 150, step: 1, base: 48, f: 'zl' } ] },
+    { g: 'Koszty stałe (zł / mies.)', items: [
+      { id: 'wh', label: 'Magazyn, media, biuro', min: 5000, max: 40000, step: 500, base: 14000, f: 'zl' },
+      { id: 'wg', label: 'Wynagrodzenia stałe', min: 10000, max: 60000, step: 500, base: 24000, f: 'zl' },
+      { id: 'pl', label: 'Platforma sklepowa / IT', min: 1000, max: 15000, step: 250, base: 5000, f: 'zl' } ] },
+    { g: 'Skalowanie kosztów stałych z wolumenem zamówień', items: [
+      { id: 'sWh', label: 'Magazyn i biuro — część rosnąca z zamówieniami', min: 0, max: 1, step: 0.05, base: 0.5, f: 'pct0' },
+      { id: 'sWg', label: 'Wynagrodzenia — część rosnąca z zamówieniami', min: 0, max: 1, step: 0.05, base: 0.4, f: 'pct0' },
+      { id: 'sPl', label: 'Platforma / IT — część rosnąca z zamówieniami', min: 0, max: 1, step: 0.05, base: 0.2, f: 'pct0' } ] }
+  ];
+  // koszty stałe skalują się z liczbą zamówień względem punktu odniesienia (1000 zamówień = wartości z Excela)
+  var DRV = 'orders', REF = 1000;
+  var SC = [{ id: 'wh', s: 'sWh' }, { id: 'wg', s: 'sWg' }, { id: 'pl', s: 'sPl' }];
+  function sf(share, n) { return (1 - share) + share * n / REF; }
+  var BASE = {}, P = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { BASE[it.id] = it.base; P[it.id] = it.base; }); });
+  var LABEL = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { LABEL[it.id] = it; }); });
+
+  var nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var fmt = {
+    int: function (v) { return nf0.format(v); },
+    zl: function (v) { return nf0.format(v) + ' zł'; },
+    zl1: function (v) { return nf1.format(v) + ' zł'; },
+    pct0: function (v) { return nf0.format(v * 100) + '%'; },
+    pct: function (v) { return nf1.format(v * 100) + '%'; },
+    pct1: function (v) { return nf1.format(v * 100) + '%'; }
+  };
+  var zl = fmt.zl, pc = fmt.pct;
+
+  function calc(p, ov) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    if (ov) for (var k2 in ov) q[k2] = ov[k2];
+    var gross = q.orders * q.aov, retVal = gross * q.ret, net = gross - retVal;
+    var delivered = q.orders * (1 - q.ret);
+    var cogs = net * q.cogs, ship = q.orders * (q.pack + q.ship), retCost = q.orders * q.ret * q.retc;
+    var comm = gross * q.comm;
+    var m1 = net - (cogs + ship + retCost + comm), mkt = q.orders * q.cac, m2 = m1 - mkt;
+    var fc = q.wh + q.wg + q.pl, ebit = m2 - fc, cmu = m2 / q.orders;
+    var bepO = cmu > 0 ? Math.ceil(fc / cmu - 1e-9) : Infinity;
+    var bepRev = net > 0 && m2 > 0 ? fc / (m2 / net) : Infinity;
+    return { gross: gross, retVal: retVal, net: net, delivered: delivered, cogs: cogs, ship: ship, retCost: retCost,
+      comm: comm, m1: m1, m1p: net ? m1 / net : 0, mkt: mkt, m2: m2, m2p: net ? m2 / net : 0, cmu: cmu, fc: fc,
+      ebit: ebit, ebitp: net ? ebit / net : 0, bepO: bepO, bepRev: bepRev,
+      safety: isFinite(bepRev) && net ? (net - bepRev) / net : null, orders: q.orders };
+  }
+  var B = calc(BASE);
+
+  // ---------- controls ----------
+  var ctl = document.getElementById('controls'), inputs = {}, vals = {};
+  DEFS.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g.g; ctl.appendChild(h);
+    g.items.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'ctl';
+      d.innerHTML = '<div class="row"><span>' + it.label + '</span><span class="val"></span></div>' +
+        '<input type="range" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.base + '">';
+      var inp = d.querySelector('input'), v = d.querySelector('.val');
+      inputs[it.id] = inp; vals[it.id] = v;
+      inp.addEventListener('input', function () {
+        var old = P[it.id]; P[it.id] = parseFloat(inp.value);
+        if (it.id === DRV) rescale(old, P[it.id]);
+        update();
+      });
+      ctl.appendChild(d);
+    });
+  });
+  function rescale(oldN, newN) {
+    SC.forEach(function (c) {
+      var it = LABEL[c.id], ratio = sf(P[c.s], newN) / sf(P[c.s], oldN);
+      P[c.id] = Math.min(it.max, Math.max(it.min, P[c.id] * ratio));
+      inputs[c.id].value = P[c.id];
+    });
+  }
+  document.getElementById('reset').addEventListener('click', function () {
+    for (var k in BASE) { P[k] = BASE[k]; inputs[k].value = BASE[k]; }
+    gr.value = 2; update();
+  });
+  var gr = document.getElementById('growth');
+  gr.addEventListener('input', update);
+
+  // ---------- charts ----------
+  Chart.defaults.color = '#8b92a0';
+  Chart.defaults.font.family = '"Times New Roman", Times, serif';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+  var GOLD = '#d4af37', BLUE = '#4f8dff', RED = '#ff6b6b', GREY = '#5b6270';
+  var axisZl = { ticks: { callback: function (v) { return nf0.format(v / 1000) + ' tys.'; } } };
+
+  var cW = new Chart(document.getElementById('cWaterfall'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) {
+        var r = c.raw; return zl(Math.abs(r[1] - r[0])); } } } },
+      scales: { y: axisZl } }
+  });
+  var cB = new Chart(document.getElementById('cBep'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'Marża II (zł)', data: [], borderColor: GOLD, pointRadius: 0, tension: 0 },
+      { label: 'Koszty stałe (zł)', data: [], borderColor: RED, pointRadius: 0, borderDash: [6, 4] },
+      { label: 'BEP', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżący wolumen', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf0.format(c.parsed.x) + ' zam. / ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'Liczba złożonych zamówień / mies.' } }, y: axisZl } }
+  });
+  var cM = new Chart(document.getElementById('cMix'), {
+    type: 'doughnut',
+    data: { labels: ['COGS', 'Pakowanie i wysyłka', 'Zwroty (obsługa)', 'Prowizje', 'Marketing (CAC)', 'Koszty stałe', 'EBIT'],
+      datasets: [{ data: [], backgroundColor: ['#6b7280', '#8b5cf6', '#f59e0b', '#ec4899', BLUE, '#14b8a6', GOLD], borderColor: '#15161d', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + Math.max(b, 0); }, 0);
+          return c.label + ': ' + zl(c.raw) + ' (' + pc(c.raw / t) + ')'; } } } } }
+  });
+  var cP = new Chart(document.getElementById('cProj'), {
+    type: 'bar',
+    data: { labels: [], datasets: [
+      { label: 'EBIT miesięczny', data: [], backgroundColor: GOLD, borderRadius: 3, order: 2 },
+      { label: 'EBIT narastająco', data: [], type: 'line', borderColor: BLUE, backgroundColor: BLUE, tension: 0.25, pointRadius: 3, order: 1 } ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } },
+      scales: { y: axisZl } }
+  });
+
+  // ---------- render ----------
+  function kpi(label, value, delta, hl, neg) {
+    return '<div class="stat' + (hl ? ' hl' : '') + '"><div class="value' + (neg ? ' neg' : '') + '">' + value + '</div><div class="label">' + label + '</div>' + (delta || '') + '</div>';
+  }
+  function dl(cur, base, kind) {
+    var d = cur - base; if (!isFinite(d)) return '';
+    if (Math.abs(d) < (kind === 'pp' ? 0.0005 : 0.5)) return '<div class="delta">= baza</div>';
+    var txt = kind === 'pp' ? (d > 0 ? '+' : '−') + nf1.format(Math.abs(d) * 100) + ' p.p.' : (d > 0 ? '+' : '−') + nf0.format(Math.abs(d)) + (kind === 'zl' ? ' zł' : '');
+    var good = kind === 'bep' ? d < 0 : d > 0;
+    return '<div class="delta ' + (good ? 'up' : 'down') + '">' + txt + ' vs baza</div>';
+  }
+
+  function update() {
+    var r = calc(P);
+    for (var k in vals) vals[k].textContent = fmt[LABEL[k].f](P[k]);
+
+    document.getElementById('kpis').innerHTML =
+      kpi('Przychód netto', zl(r.net), dl(r.net, B.net, 'zl')) +
+      kpi('Marża I', pc(r.m1p), dl(r.m1p, B.m1p, 'pp')) +
+      kpi('Marża II (CM)', pc(r.m2p), dl(r.m2p, B.m2p, 'pp')) +
+      kpi('EBIT / mies.', zl(r.ebit), dl(r.ebit, B.ebit, 'zl'), true, r.ebit < 0) +
+      kpi('Marża EBIT', pc(r.ebitp), dl(r.ebitp, B.ebitp, 'pp'), false, r.ebit < 0) +
+      kpi('BEP (zamówienia)', isFinite(r.bepO) ? nf0.format(r.bepO) : 'brak', isFinite(r.bepO) ? dl(r.bepO, B.bepO, 'bep') : '') +
+      kpi('BEP (przychód netto)', isFinite(r.bepRev) ? zl(r.bepRev) : 'brak', '') +
+      kpi('Margines bezpieczeństwa', r.safety === null ? 'brak' : pc(r.safety), r.safety === null ? '' : dl(r.safety, B.safety, 'pp'), false, r.safety !== null && r.safety < 0);
+
+    // assumptions table
+    var rows = '<thead><tr><th>Opis</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    var fcsum = { label: 'Suma kosztów stałych (FC)', cur: r.fc, base: B.fc };
+    DEFS.forEach(function (g) { g.items.forEach(function (it) {
+      var ch = P[it.id] !== it.base;
+      rows += '<tr><td>' + it.label + '</td><td' + (ch ? ' style="color:var(--accent);font-weight:700"' : '') + '>' + fmt[it.f](P[it.id]) + '</td><td class="base">' + fmt[it.f](it.base) + '</td></tr>';
+    }); });
+    rows += '<tr class="key"><td>' + fcsum.label + '</td><td>' + zl(fcsum.cur) + '</td><td class="base">' + zl(fcsum.base) + '</td></tr></tbody>';
+    document.getElementById('tAssump').innerHTML = rows;
+
+    // P&L table
+    var L = [
+      ['Sprzedaż brutto (przed zwrotami)', 'gross', 'zl'],
+      ['Wartość zwrotów', 'retVal', 'zl'],
+      ['Przychód netto ze sprzedaży (po zwrotach)', 'net', 'zl', 1],
+      ['Liczba zrealizowanych zamówień (niezwróconych)', 'delivered', 'int'],
+      ['Koszt własny sprzedanych towarów (COGS)', 'cogs', 'zl'],
+      ['Koszty pakowania i dopłat do wysyłek', 'ship', 'zl'],
+      ['Koszty obsługi zwrotów', 'retCost', 'zl'],
+      ['Prowizje płatnicze / marketplace', 'comm', 'zl'],
+      ['Marża I (przed marketingiem)', 'm1', 'zl', 1],
+      ['Wskaźnik marży I (%)', 'm1p', 'pct'],
+      ['Koszty marketingu (Ads / CAC)', 'mkt', 'zl'],
+      ['Marża II (contribution margin)', 'm2', 'zl', 1],
+      ['Wskaźnik marży II (CM %)', 'm2p', 'pct'],
+      ['Marża pokrycia na złożone zamówienie (CM_u)', 'cmu', 'zl1'],
+      ['Koszty stałe (FC)', 'fc', 'zl'],
+      ['Zysk operacyjny (EBIT)', 'ebit', 'zl', 1],
+      ['Marża EBIT (%)', 'ebitp', 'pct'],
+      ['Próg rentowności — zamówienia', 'bepO', 'int', 1],
+      ['Próg rentowności — przychód netto', 'bepRev', 'zl', 1]
+    ];
+    var h = '<thead><tr><th>Opis</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    L.forEach(function (l) {
+      var f = fmt[l[2]], v = r[l[1]], b = B[l[1]];
+      h += '<tr' + (l[3] ? ' class="key"' : '') + '><td>' + l[0] + '</td><td' + (v < 0 ? ' class="neg"' : '') + '>' + (isFinite(v) ? f(v) : 'brak') + '</td><td class="base">' + (isFinite(b) ? f(b) : 'brak') + '</td></tr>';
+    });
+    document.getElementById('tPnl').innerHTML = h + '</tbody>';
+
+    // sensitivity
+    var aovCh = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2], cacCh = [0.3, 0.2, 0.1, 0, -0.05, -0.1, -0.15, -0.2];
+    var grid = [], mx = 0;
+    cacCh.forEach(function (c) { var row = []; aovCh.forEach(function (a) {
+      var e = calc(P, { aov: P.aov * (1 + a), cac: P.cac * (1 + c) }).ebit; row.push(e); mx = Math.max(mx, Math.abs(e)); }); grid.push(row); });
+    var s = '<thead><tr><th>CAC ↓ / AOV →</th>' + aovCh.map(function (a) { return '<th>' + (a > 0 ? '+' : '') + Math.round(a * 100) + '%</th>'; }).join('') + '</tr></thead><tbody>';
+    grid.forEach(function (row, i) {
+      s += '<tr><td class="rowh">' + (cacCh[i] > 0 ? '+' : '') + Math.round(cacCh[i] * 100) + '%</td>';
+      row.forEach(function (e, j) {
+        var a = Math.min(Math.abs(e) / mx, 1) * 0.55 + 0.05;
+        var bg = e >= 0 ? 'rgba(34,197,94,' + a + ')' : 'rgba(255,107,107,' + a + ')';
+        s += '<td style="background:' + bg + '"' + (cacCh[i] === 0 && aovCh[j] === 0 ? ' class="cur"' : '') + '>' + nf0.format(e) + '</td>';
+      });
+      s += '</tr>';
+    });
+    document.getElementById('tSens').innerHTML = s + '</tbody>';
+
+    // waterfall
+    var wl = ['Przychód netto', 'COGS', 'Pakowanie i wysyłka', 'Zwroty', 'Prowizje', 'Marketing', 'Koszty stałe', 'EBIT'];
+    var steps = [r.cogs, r.ship, r.retCost, r.comm, r.mkt, r.fc], d = [[0, r.net]], col = [BLUE], run = r.net;
+    steps.forEach(function (c) { d.push([run - c, run]); run -= c; col.push(GREY); });
+    d.push([Math.min(0, run), Math.max(0, run)]); col.push(run >= 0 ? GOLD : RED);
+    cW.data.labels = wl; cW.data.datasets[0].data = d; cW.data.datasets[0].backgroundColor = col; cW.update('none');
+
+    // BEP
+    var maxO = Math.max(P.orders, isFinite(r.bepO) ? r.bepO : 0) * 1.5, pts = [], fcl = [];
+    for (var i = 0; i <= 40; i++) { var x = maxO * i / 40; pts.push({ x: x, y: r.cmu * x }); fcl.push({ x: x, y: r.fc }); }
+    cB.data.datasets[0].data = pts; cB.data.datasets[1].data = fcl;
+    cB.data.datasets[2].data = isFinite(r.bepO) ? [{ x: r.bepO, y: r.fc }] : [];
+    cB.data.datasets[3].data = [{ x: P.orders, y: r.cmu * P.orders }];
+    cB.update('none');
+
+    // mix
+    cM.data.datasets[0].data = [r.cogs, r.ship, r.retCost, r.comm, r.mkt, r.fc, Math.max(r.ebit, 0)];
+    cM.update('none');
+
+    // projection
+    var g = parseFloat(gr.value) / 100; document.getElementById('gVal').textContent = (g >= 0 ? '+' : '') + nf1.format(g * 100) + '% m/m';
+    var lab = [], me = [], cum = [], c = 0;
+    for (var m = 0; m < 12; m++) { var on = P.orders * Math.pow(1 + g, m), ov = { orders: on };
+      SC.forEach(function (cc) { ov[cc.id] = P[cc.id] * sf(P[cc.s], on) / sf(P[cc.s], P.orders); });
+      var e = calc(P, ov).ebit; c += e; lab.push('M' + (m + 1)); me.push(e); cum.push(c); }
+    cP.data.labels = lab; cP.data.datasets[0].data = me; cP.data.datasets[1].data = cum; cP.update('none');
+  }
+  update();
+})();
+</script>
+</body>
+</html>

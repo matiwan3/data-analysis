@@ -30,16 +30,16 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor i
 ### Projekty FP&A - Planowanie, Finansowanie, Strategia {#projekty-fpa}
 
 <div class="tools-grid">
-  <div class="tool-card tool-card-soon">
+  <a class="tool-card" href="./fpa/ecommerce.html">
     <div class="tool-title">E-commerce</div>
-    <div class="tool-desc">Model finansowy sklepu internetowego.</div>
-    <div class="tool-cta">Wkrótce</div>
-  </div>
-  <div class="tool-card tool-card-soon">
+    <div class="tool-desc">Interaktywny model marż, EBIT i progu rentowności sklepu internetowego.</div>
+    <div class="tool-cta">Otwórz →</div>
+  </a>
+  <a class="tool-card" href="./fpa/dentist.html">
     <div class="tool-title">Stomatologia</div>
-    <div class="tool-desc">Model finansowy gabinetu stomatologicznego.</div>
-    <div class="tool-cta">Wkrótce</div>
-  </div>
+    <div class="tool-desc">Interaktywny model obłożenia foteli, marży pokrycia i progu rentowności gabinetu.</div>
+    <div class="tool-cta">Otwórz →</div>
+  </a>
   <div class="tool-card tool-card-soon">
     <div class="tool-title">Produkcja</div>
     <div class="tool-desc">Model finansowy przedsiębiorstwa produkcyjnego.</div>

@@ -1,0 +1,424 @@
+---
+---
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model finansowy gabinetu stomatologicznego — FP&A</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --card: #15161d;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f3f5;
+    --muted: #8b92a0;
+    --accent: #d4af37;
+    --accent2: #4f8dff;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Times New Roman", Times, serif;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 36px 0 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 1em; max-width: 820px; line-height: 1.5; }
+  button, input, select { font-family: inherit; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; font-size: 0.95em; font-weight: 600;
+    border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent); color: #0a0b0f; }
+  .btn.ghost { border-color: var(--border); color: var(--muted); }
+  .btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .panel h3 { margin: 14px 0 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .sticky { position: sticky; top: 12px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl .row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88em; line-height: 1.25; }
+  .ctl .row .val { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat .value { font-size: 1.35em; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 2px; }
+  .stat .delta { font-size: 0.75em; margin-top: 4px; color: var(--muted); }
+  .stat .delta.up { color: var(--accent); }
+  .stat .delta.down { color: var(--danger); }
+  .stat.hl .value { color: var(--accent); }
+  .neg { color: var(--danger) !important; }
+
+  .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .chart-wrap h4 { margin: 0 0 2px; font-size: 1em; }
+  .chart-wrap .note { color: var(--muted); font-size: 0.8em; margin-bottom: 10px; }
+  .chart-box { position: relative; height: 320px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.key td { font-weight: 700; background: rgba(212,175,55,0.07); }
+  tr.key td:last-child, tr.key td:nth-child(2) { color: var(--accent); }
+  td.base { color: var(--muted); }
+  .sens td, .sens th { text-align: center; padding: 7px 8px; font-size: 0.85em; }
+  .sens td.rowh { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; }
+  .sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+  .foot { color: var(--muted); font-size: 0.82em; margin-top: 30px; line-height: 1.5; }
+</style>
+{% include site-header-style.html %}
+</head>
+<body>
+<div class="container">
+  {% include site-header.html %}
+
+  <h1>Gabinet stomatologiczny — model rentowności i punktu rentowności (BEP)</h1>
+  <div class="subtitle">
+    Interaktywna wersja modelu Excel: obłożenie foteli, marża pokrycia (contribution margin), EBIT, próg rentowności oraz analiza wrażliwości.
+    Przesuń suwaki, a tabele i wykresy przeliczą się na żywo. Dane bazowe pochodzą z arkusza „Projekt stomatologia”.
+  </div>
+  <div class="actions">
+    <a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/1PP-BBR_yZ1Y0_tzsE9cotOl4NkNjqxjPygHYONZuMzc/edit?usp=drive_link">Otwórz model w Excelu / Google Sheets ↗</a>
+    <button class="btn ghost" id="reset" type="button">Przywróć wartości domyślne</button>
+  </div>
+
+  <div class="layout">
+    <aside class="panel sticky" id="controls"></aside>
+
+    <main>
+      <div class="summary" id="kpis"></div>
+
+      <div class="chart-wrap">
+        <h4>Od przychodu do zysku operacyjnego (EBIT)</h4>
+        <div class="note">Wykres wodospadowy: jak materiały, lekarze, marketing i koszty stałe zjadają przychód.</div>
+        <div class="chart-box"><canvas id="cWaterfall"></canvas></div>
+      </div>
+
+      <div class="two">
+        <div class="chart-wrap">
+          <h4>Próg rentowności (BEP)</h4>
+          <div class="note">Marża pokrycia vs koszty stałe w zależności od liczby wizyt.</div>
+          <div class="chart-box"><canvas id="cBep"></canvas></div>
+        </div>
+        <div class="chart-wrap">
+          <h4>Struktura przychodu</h4>
+          <div class="note">Na co idzie każda złotówka przychodu.</div>
+          <div class="chart-box"><canvas id="cMix"></canvas></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <h2>Model — założenia</h2>
+  <div class="table-wrap"><table id="tAssump"></table></div>
+
+  <h2>Model — marża pokrycia i próg rentowności</h2>
+  <div class="table-wrap"><table id="tPnl"></table></div>
+
+  <h2>Analiza wrażliwości: EBIT (zł / mies.)</h2>
+  <div class="note" style="color:var(--muted);font-size:0.85em;margin:-6px 0 10px">
+    Zmiana liczby wizyt / obłożenia (kolumny) i średniego kosztu materiałów i protetyki (wiersze) względem bieżących założeń. Obramowana komórka = bieżący scenariusz.
+  </div>
+  <div class="table-wrap"><table class="sens" id="tSens"></table></div>
+
+  <h2>Skala i popyt — liczba foteli oraz scenariusz 12 miesięcy</h2>
+  <div class="two">
+    <div class="chart-wrap">
+      <h4>EBIT w zależności od liczby foteli</h4>
+      <div class="note">Przy bieżącym popycie i skalowaniu kosztów stałych: kolejny fotel zwiększa wynik tylko wtedy, gdy popyt go wypełni.</div>
+      <div class="chart-box"><canvas id="cOcc"></canvas></div>
+    </div>
+    <div class="chart-wrap">
+      <h4>Plan dojścia do docelowego popytu</h4>
+      <div class="note">Rozszerzenie modelu: liniowy wzrost popytu z bieżącego do docelowego w ciągu 12 miesięcy (przy stałej liczbie foteli).</div>
+      <div class="ctl"><div class="row"><span>Popyt za 12 miesięcy (wizyty / mies.)</span><span class="val" id="gVal"></span></div>
+        <input type="range" id="growth" min="50" max="1000" step="5" value="240"></div>
+      <div class="chart-box" style="height:250px"><canvas id="cProj"></canvas></div>
+    </div>
+  </div>
+
+  <h2>Wnioski z modelu</h2>
+  <div class="panel" style="line-height:1.6">
+    <p style="margin-top:0">Utrata 10% wizyt obniża EBIT o ok. 5 400 zł, podczas gdy wzrost kosztu materiałów i protetyki o 10% zmniejsza wynik o ok. 3 650 zł. Priorytetem operacyjnym jest redukcja „no-show”, skracanie luk w grafiku oraz aktywne domykanie planów leczenia.</p>
+    <p>Przy wysokich kosztach stałych (52 000 zł/mies.) i prowizyjnym modelu wynagradzania lekarzy (35%), 2 fotele pracują blisko progu rentowności. Uruchomienie kolejnych stanowisk (przy zachowaniu obłożenia &gt;70% i kontroli kosztów stałych) radykalnie poprawia bufor bezpieczeństwa i rentowność operacyjną.</p>
+    <p style="margin-bottom:0">Przy jednostkowej marży pokrycia na poziomie 34,65% (225,25 zł na wizycie) podniesienie średniego przychodu z wizyty poprzez przesunięcie grafiku w stronę procedur wysokomarżowych (protetyka, endodoncja mikroskopowa, implantologia) poprawia wynik szybciej niż same oszczędności materiałowe.</p>
+  </div>
+
+  <div class="foot">
+    Model ma charakter ilustracyjny. Liczba wizyt = mniejsza z wartości: popyt oraz moc przerobowa (fotele × godziny fotela, 1 wizyta na godzinę); obłożenie = wizyty / moc przerobowa. Koszty stałe rosną z liczbą foteli: część wspólna + część skalująca się (udziały edytowalne; to założenia modelu, nie dane z Excela). Koszty zmienne na wizytę = materiały i protetyka + wynagrodzenie lekarza (% przychodu z wizyty) + koszt pozyskania pacjenta;
+    marża pokrycia = przychód − koszty zmienne; EBIT = marża pokrycia − koszty stałe; BEP (wizyty) = koszty stałe / marża pokrycia na wizytę.
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFS = [
+    { g: 'Zasoby i obłożenie', items: [
+      { id: 'chairs', label: 'Liczba foteli (unitów)', min: 1, max: 6, step: 1, base: 2, f: 'int' },
+      { id: 'hours', label: 'Dostępne godziny fotela / mies.', min: 100, max: 200, step: 5, base: 160, f: 'int' },
+      { id: 'demand', label: 'Popyt: wizyty pacjentów / mies.', min: 50, max: 1000, step: 5, base: 240, f: 'int' } ] },
+    { g: 'Przychód i koszty zmienne (na wizytę)', items: [
+      { id: 'rev', label: 'Średni przychód z wizyty / pakietu', min: 300, max: 1200, step: 10, base: 650, f: 'zl' },
+      { id: 'mat', label: 'Materiały i protetyka', min: 50, max: 300, step: 0.25, base: 152.25, f: 'zl2' },
+      { id: 'doc', label: 'Wynagrodzenie lekarza (% przychodu z wizyty)', min: 0.2, max: 0.5, step: 0.005, base: 0.35, f: 'pct' },
+      { id: 'cac', label: 'Koszt pozyskania pacjenta / wizytę', min: 0, max: 150, step: 1, base: 45, f: 'zl' } ] },
+    { g: 'Koszty stałe (zł / mies.)', items: [
+      { id: 'rent', label: 'Czynsz, media, odpady medyczne, sterylizacja', min: 5000, max: 90000, step: 500, base: 18000, f: 'zl' },
+      { id: 'wg', label: 'Wynagrodzenia stałe (recepcja, higienistka…)', min: 8000, max: 120000, step: 500, base: 22000, f: 'zl' },
+      { id: 'dep', label: 'Amortyzacja, leasingi, ubezpieczenia', min: 3000, max: 80000, step: 500, base: 12000, f: 'zl' } ] },
+    { g: 'Skalowanie kosztów stałych z liczbą foteli', items: [
+      { id: 'sRent', label: 'Czynsz i media — część rosnąca z fotelami', min: 0, max: 1, step: 0.05, base: 0.6, f: 'pct0' },
+      { id: 'sWg', label: 'Wynagrodzenia — część rosnąca z fotelami', min: 0, max: 1, step: 0.05, base: 0.5, f: 'pct0' },
+      { id: 'sDep', label: 'Amortyzacja i leasing — część rosnąca z fotelami', min: 0, max: 1, step: 0.05, base: 0.8, f: 'pct0' } ] }
+  ];
+  // koszty stałe skalują się z liczbą foteli względem punktu odniesienia (2 fotele = wartości z Excela)
+  var DRV = 'chairs', REF = 2;
+  var SC = [{ id: 'rent', s: 'sRent' }, { id: 'wg', s: 'sWg' }, { id: 'dep', s: 'sDep' }];
+  function sf(share, n) { return (1 - share) + share * n / REF; }
+  var BASE = {}, P = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { BASE[it.id] = it.base; P[it.id] = it.base; }); });
+  var LABEL = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { LABEL[it.id] = it; }); });
+
+  var nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var fmt = {
+    int: function (v) { return nf0.format(v); },
+    zl: function (v) { return nf0.format(v) + ' zł'; },
+    zl2: function (v) { return new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + ' zł'; },
+    pct0: function (v) { return nf0.format(v * 100) + '%'; },
+    zl1: function (v) { return nf1.format(v) + ' zł'; },
+    pct: function (v) { return nf1.format(v * 100) + '%'; },
+    pct1: function (v) { return nf1.format(v * 100) + '%'; }
+  };
+  var zl = fmt.zl, pc = fmt.pct;
+
+  function calc(p, ov) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    if (ov) for (var k2 in ov) q[k2] = ov[k2];
+    var cap = q.chairs * q.hours, visits = Math.min(q.demand, cap);
+    var rev = q.rev * visits, docPer = q.rev * q.doc, vcu = q.mat + docPer + q.cac, vc = visits * vcu;
+    var cm = rev - vc, cmu = q.rev - vcu, fc = q.rent + q.wg + q.dep, ebit = cm - fc;
+    var cmp = rev ? cm / rev : 0;
+    var bepV = cmu > 0 ? Math.ceil(fc / cmu - 1e-9) : Infinity;
+    var bepRev = cmp > 0 ? fc / cmp : Infinity;
+    return { visits: visits, cap: cap, occ: cap ? visits / cap : 0, rev: rev, matT: visits * q.mat, docT: visits * docPer, cacT: visits * q.cac, vc: vc, vcu: vcu,
+      cm: cm, cmp: cmp, cmu: cmu, fc: fc, ebit: ebit, ebitp: rev ? ebit / rev : 0, bepV: bepV, bepOcc: isFinite(bepV) ? bepV / cap : null,
+      bepRev: bepRev, safety: isFinite(bepRev) && rev ? (rev - bepRev) / rev : null };
+  }
+  var B = calc(BASE);
+
+  // ---------- controls ----------
+  var ctl = document.getElementById('controls'), inputs = {}, vals = {};
+  DEFS.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g.g; ctl.appendChild(h);
+    g.items.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'ctl';
+      d.innerHTML = '<div class="row"><span>' + it.label + '</span><span class="val"></span></div>' +
+        '<input type="range" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.base + '">';
+      var inp = d.querySelector('input'), v = d.querySelector('.val');
+      inputs[it.id] = inp; vals[it.id] = v;
+      inp.addEventListener('input', function () {
+        var old = P[it.id]; P[it.id] = parseFloat(inp.value);
+        if (it.id === DRV) rescale(old, P[it.id]);
+        update();
+      });
+      ctl.appendChild(d);
+    });
+  });
+  function rescale(oldN, newN) {
+    SC.forEach(function (c) {
+      var it = LABEL[c.id], ratio = sf(P[c.s], newN) / sf(P[c.s], oldN);
+      P[c.id] = Math.min(it.max, Math.max(it.min, P[c.id] * ratio));
+      inputs[c.id].value = P[c.id];
+    });
+  }
+  document.getElementById('reset').addEventListener('click', function () {
+    for (var k in BASE) { P[k] = BASE[k]; inputs[k].value = BASE[k]; }
+    gr.value = BASE.demand; update();
+  });
+  var gr = document.getElementById('growth');
+  gr.addEventListener('input', update);
+
+  // ---------- charts ----------
+  Chart.defaults.color = '#8b92a0';
+  Chart.defaults.font.family = '"Times New Roman", Times, serif';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+  var GOLD = '#d4af37', BLUE = '#4f8dff', RED = '#ff6b6b', GREY = '#5b6270';
+  var axisZl = { ticks: { callback: function (v) { return nf0.format(v / 1000) + ' tys.'; } } };
+
+  var cW = new Chart(document.getElementById('cWaterfall'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var r = c.raw; return zl(Math.abs(r[1] - r[0])); } } } },
+      scales: { y: axisZl } }
+  });
+  var cB = new Chart(document.getElementById('cBep'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'Marża pokrycia (zł)', data: [], borderColor: GOLD, pointRadius: 0 },
+      { label: 'Koszty stałe (zł)', data: [], borderColor: RED, pointRadius: 0, borderDash: [6, 4] },
+      { label: 'BEP', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżący wolumen', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf0.format(c.parsed.x) + ' wizyt / ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'Liczba wizyt / mies.' } }, y: axisZl } }
+  });
+  var cM = new Chart(document.getElementById('cMix'), {
+    type: 'doughnut',
+    data: { labels: ['Materiały i protetyka', 'Wynagrodzenie lekarzy', 'Pozyskanie pacjenta', 'Koszty stałe', 'EBIT'],
+      datasets: [{ data: [], backgroundColor: ['#6b7280', '#8b5cf6', BLUE, '#14b8a6', GOLD], borderColor: '#15161d', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + Math.max(b, 0); }, 0);
+          return c.label + ': ' + zl(c.raw) + ' (' + pc(c.raw / t) + ')'; } } } } }
+  });
+  var cO = new Chart(document.getElementById('cOcc'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ label: 'EBIT (zł)', data: [], backgroundColor: [], borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return 'EBIT: ' + zl(c.raw); } } } },
+      scales: { y: axisZl, x: { title: { display: true, text: 'Liczba foteli' } } } }
+  });
+  var cP = new Chart(document.getElementById('cProj'), {
+    type: 'bar',
+    data: { labels: [], datasets: [
+      { label: 'EBIT miesięczny', data: [], backgroundColor: GOLD, borderRadius: 3, order: 2 },
+      { label: 'EBIT narastająco', data: [], type: 'line', borderColor: BLUE, backgroundColor: BLUE, tension: 0.25, pointRadius: 3, order: 1 } ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } },
+      scales: { y: axisZl } }
+  });
+
+  // ---------- render ----------
+  function kpi(label, value, delta, hl, neg) {
+    return '<div class="stat' + (hl ? ' hl' : '') + '"><div class="value' + (neg ? ' neg' : '') + '">' + value + '</div><div class="label">' + label + '</div>' + (delta || '') + '</div>';
+  }
+  function dl(cur, base, kind) {
+    var d = cur - base; if (!isFinite(d)) return '';
+    if (Math.abs(d) < (kind === 'pp' ? 0.0005 : 0.5)) return '<div class="delta">= baza</div>';
+    var txt = kind === 'pp' ? (d > 0 ? '+' : '−') + nf1.format(Math.abs(d) * 100) + ' p.p.' : (d > 0 ? '+' : '−') + nf0.format(Math.abs(d)) + (kind === 'zl' ? ' zł' : '');
+    var good = (kind === 'bep' || kind === 'ppb') ? d < 0 : d > 0;
+    if (kind === 'ppb') kind = 'pp';
+    return '<div class="delta ' + (good ? 'up' : 'down') + '">' + txt + ' vs baza</div>';
+  }
+
+  function update() {
+    var r = calc(P);
+    for (var k in vals) vals[k].textContent = fmt[LABEL[k].f](P[k]);
+
+    document.getElementById('kpis').innerHTML =
+      kpi('Przychód / mies.', zl(r.rev), dl(r.rev, B.rev, 'zl')) +
+      kpi('Obłożenie foteli', pc(r.occ), dl(r.occ, B.occ, 'pp')) +
+      kpi('Marża pokrycia (CM %)', pc(r.cmp), dl(r.cmp, B.cmp, 'pp')) +
+      kpi('EBIT / mies.', zl(r.ebit), dl(r.ebit, B.ebit, 'zl'), true, r.ebit < 0) +
+      kpi('Marża EBIT', pc(r.ebitp), dl(r.ebitp, B.ebitp, 'pp'), false, r.ebit < 0) +
+      kpi('BEP (wizyty)', isFinite(r.bepV) ? nf0.format(r.bepV) : 'brak', isFinite(r.bepV) ? dl(r.bepV, B.bepV, 'bep') : '') +
+      kpi('BEP (obłożenie)', r.bepOcc === null ? 'brak' : pc(r.bepOcc), r.bepOcc === null ? '' : dl(r.bepOcc, B.bepOcc, 'ppb'), false, r.bepOcc !== null && r.bepOcc > 1) +
+      kpi('Margines bezpieczeństwa', r.safety === null ? 'brak' : pc(r.safety), r.safety === null ? '' : dl(r.safety, B.safety, 'pp'), false, r.safety !== null && r.safety < 0);
+
+    var rows = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    DEFS.forEach(function (g) { g.items.forEach(function (it) {
+      var ch = P[it.id] !== it.base;
+      rows += '<tr><td>' + it.label + '</td><td' + (ch ? ' style="color:var(--accent);font-weight:700"' : '') + '>' + fmt[it.f](P[it.id]) + '</td><td class="base">' + fmt[it.f](it.base) + '</td></tr>';
+    }); });
+    rows += '<tr><td>Obłożenie sumaryczne w godzinach / mies.</td><td>' + nf0.format(r.visits) + '</td><td class="base">' + nf0.format(B.visits) + '</td></tr>';
+    rows += '<tr class="key"><td>Suma kosztów stałych (FC)</td><td>' + zl(r.fc) + '</td><td class="base">' + zl(B.fc) + '</td></tr></tbody>';
+    document.getElementById('tAssump').innerHTML = rows;
+
+    var L = [
+      ['Liczba wizyt w miesiącu', 'visits', 'int'],
+      ['Przychód ze sprzedaży', 'rev', 'zl', 1],
+      ['Koszty zmienne na wizytę', 'vcu', 'zl2'],
+      ['Koszty zmienne całkowite (VC)', 'vc', 'zl'],
+      ['Marża pokrycia (Contribution Margin)', 'cm', 'zl', 1],
+      ['Jednostkowa marża pokrycia na wizycie (CM_u)', 'cmu', 'zl2'],
+      ['Wskaźnik marży pokrycia (CM %)', 'cmp', 'pct'],
+      ['Koszty stałe (FC)', 'fc', 'zl'],
+      ['Zysk operacyjny (EBIT)', 'ebit', 'zl', 1],
+      ['Marża EBIT (%)', 'ebitp', 'pct'],
+      ['Próg rentowności — liczba wizyt', 'bepV', 'int', 1],
+      ['Próg rentowności — przychód', 'bepRev', 'zl', 1]
+    ];
+    var h = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    L.forEach(function (l) {
+      var f = fmt[l[2]], v = r[l[1]], b = B[l[1]];
+      h += '<tr' + (l[3] ? ' class="key"' : '') + '><td>' + l[0] + '</td><td' + (v < 0 ? ' class="neg"' : '') + '>' + (isFinite(v) ? f(v) : 'brak') + '</td><td class="base">' + (isFinite(b) ? f(b) : 'brak') + '</td></tr>';
+    });
+    document.getElementById('tPnl').innerHTML = h + '</tbody>';
+
+    // sensitivity: visits change (cols) x materials cost change (rows)
+    var vCh = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2], mCh = [0.2, 0.15, 0.1, 0.05, 0, -0.05, -0.1, -0.15];
+    var grid = [], mx = 0;
+    mCh.forEach(function (m) { var row = []; vCh.forEach(function (a) {
+      var e = calc(P, { demand: P.demand * (1 + a), mat: P.mat * (1 + m) }).ebit; row.push(e); mx = Math.max(mx, Math.abs(e)); }); grid.push(row); });
+    var s = '<thead><tr><th>Materiały ↓ / Wizyty →</th>' + vCh.map(function (a) { return '<th>' + (a > 0 ? '+' : '') + Math.round(a * 100) + '%</th>'; }).join('') + '</tr></thead><tbody>';
+    grid.forEach(function (row, i) {
+      s += '<tr><td class="rowh">' + (mCh[i] > 0 ? '+' : '') + Math.round(mCh[i] * 100) + '%</td>';
+      row.forEach(function (e, j) {
+        var a = Math.min(Math.abs(e) / mx, 1) * 0.55 + 0.05;
+        var bg = e >= 0 ? 'rgba(34,197,94,' + a + ')' : 'rgba(255,107,107,' + a + ')';
+        s += '<td style="background:' + bg + '"' + (mCh[i] === 0 && vCh[j] === 0 ? ' class="cur"' : '') + '>' + nf0.format(e) + '</td>';
+      });
+      s += '</tr>';
+    });
+    document.getElementById('tSens').innerHTML = s + '</tbody>';
+
+    // waterfall
+    var steps = [r.matT, r.docT, r.cacT, r.fc], d = [[0, r.rev]], col = [BLUE], run = r.rev;
+    steps.forEach(function (c) { d.push([run - c, run]); run -= c; col.push(GREY); });
+    d.push([Math.min(0, run), Math.max(0, run)]); col.push(run >= 0 ? GOLD : RED);
+    cW.data.labels = ['Przychód', 'Materiały i protetyka', 'Lekarze', 'Pozyskanie pacjenta', 'Koszty stałe', 'EBIT'];
+    cW.data.datasets[0].data = d; cW.data.datasets[0].backgroundColor = col; cW.update('none');
+
+    // BEP
+    var maxV = Math.max(r.visits, isFinite(r.bepV) ? r.bepV : 0) * 1.5, pts = [], fcl = [];
+    for (var i = 0; i <= 40; i++) { var x = maxV * i / 40; pts.push({ x: x, y: r.cmu * x }); fcl.push({ x: x, y: r.fc }); }
+    cB.data.datasets[0].data = pts; cB.data.datasets[1].data = fcl;
+    cB.data.datasets[2].data = isFinite(r.bepV) ? [{ x: r.bepV, y: r.fc }] : [];
+    cB.data.datasets[3].data = [{ x: r.visits, y: r.cmu * r.visits }];
+    cB.update('none');
+
+    cM.data.datasets[0].data = [r.matT, r.docT, r.cacT, r.fc, Math.max(r.ebit, 0)];
+    cM.update('none');
+
+    // EBIT vs liczba foteli (koszty stałe skalowane względem bieżącej liczby foteli)
+    var cl = [], cd = [], cc = [];
+    for (var n = 1; n <= 6; n++) {
+      var ov = { chairs: n };
+      SC.forEach(function (c) { ov[c.id] = P[c.id] * sf(P[c.s], n) / sf(P[c.s], P.chairs); });
+      var en = calc(P, ov).ebit; cl.push(String(n)); cd.push(en);
+      cc.push(n === P.chairs ? BLUE : (en >= 0 ? '#22c55e' : RED));
+    }
+    cO.data.labels = cl; cO.data.datasets[0].data = cd; cO.data.datasets[0].backgroundColor = cc; cO.update('none');
+
+    // 12-month ramp
+    var tgt = parseFloat(gr.value); document.getElementById('gVal').textContent = nf0.format(tgt);
+    var lab = [], me = [], cum = [], c = 0;
+    for (var m = 0; m < 12; m++) { var dm = P.demand + (tgt - P.demand) * m / 11; var e = calc(P, { demand: dm }).ebit; c += e; lab.push('M' + (m + 1)); me.push(e); cum.push(c); }
+    cP.data.labels = lab; cP.data.datasets[0].data = me; cP.data.datasets[1].data = cum; cP.update('none');
+  }
+  update();
+})();
+</script>
+</body>
+</html>
