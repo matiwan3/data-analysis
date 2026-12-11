@@ -1,0 +1,425 @@
+---
+---
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator inwestowania</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --card: #15161d;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f3f5;
+    --muted: #8b92a0;
+    --accent: #d4af37;
+    --accent2: #4f8dff;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Times New Roman", Times, serif;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 36px 0 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 1em; max-width: 820px; line-height: 1.5; }
+  button, input, select { font-family: inherit; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; font-size: 0.95em; font-weight: 600;
+    border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent); color: #0a0b0f; }
+  .btn.ghost { border-color: var(--border); color: var(--muted); }
+  .btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .panel h3 { margin: 14px 0 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .sticky { position: sticky; top: 12px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl .row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88em; line-height: 1.25; }
+  .ctl .row .val { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat .value { font-size: 1.35em; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 2px; }
+  .stat .delta { font-size: 0.75em; margin-top: 4px; color: var(--muted); }
+  .stat .delta.up { color: var(--accent); }
+  .stat .delta.down { color: var(--danger); }
+  .stat.hl .value { color: var(--accent); }
+  .neg { color: var(--danger) !important; }
+
+  .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .chart-wrap h4 { margin: 0 0 2px; font-size: 1em; }
+  .chart-wrap .note { color: var(--muted); font-size: 0.8em; margin-bottom: 10px; }
+  .chart-box { position: relative; height: 320px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.key td { font-weight: 700; background: rgba(212,175,55,0.07); }
+  tr.key td:last-child, tr.key td:nth-child(2) { color: var(--accent); }
+  td.base { color: var(--muted); }
+  .sens td, .sens th { text-align: center; padding: 7px 8px; font-size: 0.85em; }
+  .sens td.rowh { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; }
+  .sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+
+  /* ---- mobile ---- */
+  .layout > *, .two > *, .chart-wrap, .panel, .stat { min-width: 0; }
+  .chart-box canvas { max-width: 100%; }
+  @media (max-width: 860px) {
+    .sticky { position: static; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 14px 12px 40px; }
+    h1 { font-size: 1.3em; }
+    h2 { font-size: 1em; margin: 28px 0 10px; }
+    .subtitle { font-size: 0.92em; }
+    .actions .btn { width: 100%; text-align: center; }
+    .summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { padding: 10px 6px; }
+    .stat .value { font-size: 1.1em; }
+    .chart-wrap { padding: 12px 10px; }
+    .chart-box { height: 260px; }
+    .panel { padding: 14px 12px; }
+    th, td { padding: 6px 8px; font-size: 0.85em; }
+    .sens td, .sens th { padding: 6px 5px; font-size: 0.78em; }
+    .ctl input[type=range] { height: 28px; }
+  }
+
+  .ctl { position: relative; }
+  .lbl { cursor: help; border-bottom: 1px dotted var(--muted); }
+  .lbl .tip {
+    display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 20;
+    background: #0a0b0f; border: 1px solid var(--accent); border-radius: 8px; padding: 9px 11px;
+    font-size: 0.85em; line-height: 1.4; color: var(--text); box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    pointer-events: none; border-bottom-style: solid;
+  }
+  .lbl .tip i { display: block; margin-top: 5px; color: var(--accent); font-style: normal; font-size: 0.95em; }
+  .lbl:hover .tip, .lbl:focus .tip { display: block; }
+
+  .inst-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 20px; }
+  @media (max-width: 700px) { .inst-grid { grid-template-columns: 1fr; } }
+  .inst { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .inst h4 { margin: 0 0 2px; font-size: 1.05em; display: flex; align-items: center; gap: 8px; }
+  .inst .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .inst .desc { color: var(--muted); font-size: 0.82em; line-height: 1.35; margin-bottom: 10px; }
+  .inst .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; font-size: 0.8em; }
+  .inst .facts div { background: rgba(255,255,255,0.04); border-radius: 6px; padding: 5px 8px; color: var(--muted); }
+  .inst .facts b { display: block; color: var(--text); font-size: 1.1em; }
+  .inst label.chk { display: flex; gap: 6px; align-items: center; font-size: 0.82em; color: var(--muted); margin: 8px 0 0; cursor: pointer; }
+  .inst .res { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 0.82em; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .inst .res b { color: var(--accent); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .presets .btn { padding: 5px 10px; font-size: 0.8em; }
+  .alloc-sum { font-size: 0.85em; color: var(--muted); margin: 4px 0 12px; }
+  .warn { color: var(--muted); font-size: 0.8em; line-height: 1.45; border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin: 0 0 18px; }
+  .chk-line { display: flex; align-items: center; gap: 8px; font-size: 0.88em; margin: 4px 0 12px; cursor: pointer; }
+  .foot { color: var(--muted); font-size: 0.82em; margin-top: 30px; line-height: 1.5; }
+</style>
+{% include site-header-style.html %}
+</head>
+<body>
+<div class="container">
+  {% include site-header.html %}
+
+  <h1>Kalkulator inwestowania — portfel ze złota, akcji i obligacji</h1>
+  <div class="subtitle">
+    Zbuduj portfel z czterech instrumentów (złoto, ETF na S&amp;P 500, mWIG40TR, obligacje skarbowe), ustaw regularną wpłatę miesięczną i okres inwestowania, a kalkulator pokaże wartość portfela po kosztach przewalutowania, opłatach rocznych i (opcjonalnie) podatku.
+  </div>
+  <div class="warn">Prognozy wzrostu, zmienność i koszty to założenia ilustracyjne, które możesz zmienić. Nie są gwarancją wyników ani rekomendacją inwestycyjną; wyniki historyczne nie przesądzają o przyszłych.</div>
+  <div class="actions"><button class="btn ghost" id="reset" type="button">Przywróć wartości domyślne</button></div>
+
+  <div class="layout">
+    <aside class="panel sticky">
+      <h3>Wpłaty i okres</h3>
+      <div id="inCtl"></div>
+      <h3>Koszty i podatek</h3>
+      <div id="costCtl"></div>
+      <label class="chk-line"><input type="checkbox" id="belka"> Uwzględnij podatek od zysków kapitałowych (19%)</label>
+      <h3>Gotowe portfele</h3>
+      <div class="presets" id="presets"></div>
+    </aside>
+
+    <main>
+      <div class="summary" id="kpis"></div>
+
+      <h2 style="margin-top:6px">Alokacja portfela</h2>
+      <div class="alloc-sum" id="allocSum"></div>
+      <div class="inst-grid" id="insts"></div>
+
+      <div class="two">
+        <div class="chart-wrap">
+          <h4>Struktura portfela</h4>
+          <div class="note">Udział instrumentów w miesięcznej wpłacie.</div>
+          <div class="chart-box"><canvas id="cMix"></canvas></div>
+        </div>
+        <div class="chart-wrap">
+          <h4>Scenariusze wartości portfela</h4>
+          <div class="note">Stopy zwrotu o 2 p.p. niższe / bazowe / wyższe niż założone.</div>
+          <div class="chart-box"><canvas id="cScen"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <h4>Wzrost wartości portfela w czasie</h4>
+        <div class="note">Wartość poszczególnych instrumentów (scenariusz bazowy, przed kosztem sprzedaży) i suma wpłat.</div>
+        <div class="chart-box"><canvas id="cGrow"></canvas></div>
+      </div>
+    </main>
+  </div>
+
+  <h2>Podsumowanie wg instrumentów</h2>
+  <div class="table-wrap"><table id="tInst"></table></div>
+
+  <h2>Koszty i podatek</h2>
+  <div class="table-wrap"><table id="tCost"></table></div>
+
+  <div class="foot">
+    Zasady obliczeń: wpłata miesięczna jest dzielona wg alokacji i inwestowana na początku miesiąca; instrumenty rosną miesięcznie według stopy (1 + prognoza roczna − opłata roczna)^(1/12) − 1. Przy instrumentach w USD od każdej wpłaty pobierany jest koszt przewalutowania zł → USD, a przy sprzedaży USD → zł (kurs USD/PLN zakładamy stały — efekt uśredniania kursu przy regularnych wpłatach, DCA, pomijamy).
+    Podatek (opcjonalnie) liczony jest od łącznego zysku na koniec okresu. Portfel nie jest rebalansowany. Średnioroczna stopa zwrotu to wewnętrzna stopa zwrotu (IRR) przepływów miesięcznych po kosztach sprzedaży i podatku.
+  </div>
+</div>
+
+<script>
+(function () {
+  var INST = [
+    { id: 'gold', name: 'Złoto', color: '#d4af37', desc: 'ETC/ETF na fizyczne złoto. Zabezpieczenie przed inflacją i kryzysami; nie wypłaca dywidend ani odsetek.', ret: 0.05, vol: 0.15, ter: 0.004, fx: true, w: 15, ccy: 'USD' },
+    { id: 'sp500', name: 'ETF na S&P 500', color: '#4f8dff', desc: 'ETF na 500 największych spółek USA (UCITS, akumulujący). Główny motor wzrostu portfela.', ret: 0.08, vol: 0.16, ter: 0.0007, fx: true, w: 40, ccy: 'USD' },
+    { id: 'mwig', name: 'mWIG40TR', color: '#22c55e', desc: 'Indeks 40 średnich spółek z GPW w wersji total return (z dywidendami). Wyższe ryzyko, rynek krajowy.', ret: 0.08, vol: 0.20, ter: 0.004, fx: false, w: 15, ccy: 'PLN' },
+    { id: 'bonds', name: 'Obligacje skarbowe', color: '#8b5cf6', desc: 'Polskie obligacje skarbowe (np. indeksowane inflacją). Niskie ryzyko i zmienność, stabilizują portfel.', ret: 0.055, vol: 0.03, ter: 0, fx: false, w: 30, ccy: 'PLN' }
+  ];
+  var DEF_IN = { dep: 1000, init: 0, years: 20, fxc: 0.005, belka: false };
+  var PRESETS = [
+    { n: 'Konserwatywny', w: [10, 20, 10, 60] }, { n: 'Zrównoważony', w: [15, 40, 15, 30] },
+    { n: 'Wzrostowy', w: [10, 60, 20, 10] }, { n: '100% S&P 500', w: [0, 100, 0, 0] }, { n: 'Po równo', w: [25, 25, 25, 25] }
+  ];
+  var S = {}; // state
+  function resetState() {
+    S.dep = DEF_IN.dep; S.init = DEF_IN.init; S.years = DEF_IN.years; S.fxc = DEF_IN.fxc; S.belka = DEF_IN.belka;
+    S.ret = INST.map(function (i) { return i.ret; }); S.ter = INST.map(function (i) { return i.ter; });
+    S.fx = INST.map(function (i) { return i.fx; }); S.w = INST.map(function (i) { return i.w; });
+  }
+  resetState();
+
+  var nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function zl(v) { return nf0.format(v) + ' zł'; }
+  function pct(v, d) { return (d === 2 ? nf2 : nf1).format(v * 100) + '%'; }
+
+  // ---------- simulation ----------
+  function sim(delta, noTer) {
+    var T = S.years * 12, n = INST.length, vals = [], contrib = [], i, t;
+    var rm = [], depNet = [], initNet = [], saleFx = [];
+    for (i = 0; i < n; i++) {
+      var r = Math.max(S.ret[i] + delta - (noTer ? 0 : S.ter[i]), -0.99);
+      rm.push(Math.pow(1 + r, 1 / 12) - 1);
+      var keep = S.fx[i] ? 1 - S.fxc : 1;
+      depNet.push(S.dep * S.w[i] / 100 * keep); initNet.push(S.init * S.w[i] / 100 * keep);
+      saleFx.push(S.fx[i] ? 1 - S.fxc : 1);
+      vals.push([initNet[i]]);
+    }
+    contrib.push(S.init);
+    for (t = 1; t <= T; t++) {
+      for (i = 0; i < n; i++) vals[i].push((vals[i][t - 1] + depNet[i]) * (1 + rm[i]));
+      contrib.push(S.init + S.dep * t);
+    }
+    var gross = 0, net = 0, perInst = [];
+    for (i = 0; i < n; i++) {
+      var g = vals[i][T], nn = g * saleFx[i];
+      gross += g; net += nn;
+      perInst.push({ gross: g, net: nn, paid: (S.init + S.dep * T) * S.w[i] / 100 });
+    }
+    var paid = S.init + S.dep * T, gain = net - paid, tax = S.belka ? Math.max(0, gain) * 0.19 : 0;
+    return { T: T, vals: vals, contrib: contrib, gross: gross, net: net, paid: paid, tax: tax, after: net - tax, perInst: perInst };
+  }
+  function irr(r) {
+    var T = r.T; if (r.paid <= 0 || T <= 0) return null;
+    function npv(x) { var s = -(S.init + S.dep), k; for (k = 1; k < T; k++) s -= S.dep / Math.pow(1 + x, k); return s + r.after / Math.pow(1 + x, T); }
+    var lo = -0.5, hi = 0.5, mid, k;
+    if (npv(lo) * npv(hi) > 0) return null;
+    for (k = 0; k < 80; k++) { mid = (lo + hi) / 2; if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid; }
+    return Math.pow(1 + mid, 12) - 1;
+  }
+
+  // ---------- UI build ----------
+  function rng(id, label, min, max, step, tip) {
+    return '<div class="ctl"><div class="row"><span class="lbl" tabindex="0">' + label + '<span class="tip">' + tip + '</span></span><span class="val" id="v_' + id + '"></span></div>' +
+      '<input type="range" id="r_' + id + '" min="' + min + '" max="' + max + '" step="' + step + '"></div>';
+  }
+  document.getElementById('inCtl').innerHTML =
+    rng('dep', 'Średnia inwestycja miesięcznie', 100, 20000, 100, 'Kwota wpłacana co miesiąc na początku miesiąca i dzielona wg alokacji.<i>Wzór: wpłata × udział instrumentu</i>') +
+    rng('init', 'Kwota początkowa', 0, 500000, 1000, 'Jednorazowa wpłata na starcie, inwestowana według tej samej alokacji.<i>Wzór: kwota × udział instrumentu</i>') +
+    rng('years', 'Okres inwestowania (lata)', 1, 40, 1, 'Liczba lat regularnego inwestowania; po tym okresie portfel jest sprzedawany.<i>Wzór: miesiące = lata × 12</i>');
+  document.getElementById('costCtl').innerHTML =
+    rng('fxc', 'Koszt przewalutowania (od kwoty)', 0, 0.02, 0.0005, 'Prowizja kantoru/brokera pobierana przy zamianie zł → USD (zakup) oraz USD → zł (sprzedaż) dla instrumentów w USD.<i>Wzór: kwota × (1 − koszt)</i>');
+
+  var instHtml = '';
+  INST.forEach(function (it, i) {
+    instHtml += '<div class="inst"><h4><span class="dot" style="background:' + it.color + '"></span>' + it.name + '</h4>' +
+      '<div class="desc">' + it.desc + '</div>' +
+      '<div class="facts"><div>Prognoza roczna<b id="fr_' + i + '"></b></div><div>Zmienność roczna<b>' + pct(it.vol) + '</b></div>' +
+      '<div>Opłata roczna (TER)<b id="ft_' + i + '"></b></div><div>Waluta<b>' + it.ccy + '</b></div></div>' +
+      '<div class="ctl"><div class="row"><span class="lbl" tabindex="0">Prognozowany wzrost roczny<span class="tip">Zakładana nominalna stopa zwrotu indeksu w skali roku, przed opłatą roczną.<i>Wzór: stopa miesięczna = (1 + prognoza − TER)^(1/12) − 1</i></span></span><span class="val" id="vr_' + i + '"></span></div>' +
+      '<input type="range" id="rr_' + i + '" min="-0.05" max="0.15" step="0.0025"></div>' +
+      '<div class="ctl"><div class="row"><span class="lbl" tabindex="0">Alokacja portfela<span class="tip">Jaka część wpłat trafia do tego instrumentu. Suma alokacji zawsze wynosi 100%.<i>Wzór: wpłata instrumentu = wpłata miesięczna × alokacja</i></span></span><span class="val" id="vw_' + i + '"></span></div>' +
+      '<input type="range" id="rw_' + i + '" min="0" max="100" step="1"></div>' +
+      '<label class="chk"><input type="checkbox" id="fx_' + i + '"> Wymaga przewalutowania zł ↔ USD</label>' +
+      '<div class="res" id="res_' + i + '"></div></div>';
+  });
+  document.getElementById('insts').innerHTML = instHtml;
+  document.getElementById('presets').innerHTML = PRESETS.map(function (p, k) { return '<button type="button" class="btn ghost" data-p="' + k + '">' + p.n + '</button>'; }).join('');
+
+  function $(id) { return document.getElementById(id); }
+  function syncInputs() {
+    $('r_dep').value = S.dep; $('r_init').value = S.init; $('r_years').value = S.years; $('r_fxc').value = S.fxc; $('belka').checked = S.belka;
+    INST.forEach(function (it, i) { $('rr_' + i).value = S.ret[i]; $('rw_' + i).value = S.w[i]; $('fx_' + i).checked = S.fx[i]; });
+  }
+  ['dep', 'init', 'years', 'fxc'].forEach(function (k) {
+    $('r_' + k).addEventListener('input', function () { S[k] = parseFloat(this.value); update(); });
+  });
+  $('belka').addEventListener('change', function () { S.belka = this.checked; update(); });
+  INST.forEach(function (it, i) {
+    $('rr_' + i).addEventListener('input', function () { S.ret[i] = parseFloat(this.value); update(); });
+    $('fx_' + i).addEventListener('change', function () { S.fx[i] = this.checked; update(); });
+    $('rw_' + i).addEventListener('input', function () { setWeight(i, parseFloat(this.value)); update(); });
+  });
+  function setWeight(i, v) {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    var rest = 100 - v, others = [], sum = 0, k;
+    for (k = 0; k < S.w.length; k++) if (k !== i) { others.push(k); sum += S.w[k]; }
+    var nw = S.w.slice(); nw[i] = v;
+    others.forEach(function (k) { nw[k] = sum > 0 ? Math.round(rest * S.w[k] / sum) : Math.round(rest / others.length); });
+    var tot = nw.reduce(function (a, b) { return a + b; }, 0), diff = 100 - tot;
+    if (diff !== 0) { var big = others.slice().sort(function (a, b) { return nw[b] - nw[a]; })[0]; nw[big] = Math.max(0, nw[big] + diff); }
+    S.w = nw;
+  }
+  $('presets').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; S.w = PRESETS[+b.getAttribute('data-p')].w.slice(); update();
+  });
+  $('reset').addEventListener('click', function () { resetState(); update(); });
+
+  // ---------- charts ----------
+  Chart.defaults.color = '#8b92a0';
+  Chart.defaults.font.family = '"Times New Roman", Times, serif';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+  var GOLD = '#d4af37', BLUE = '#4f8dff', RED = '#ff6b6b';
+  var axisZl = { ticks: { callback: function (v) { return v >= 1e6 ? nf1.format(v / 1e6) + ' mln' : nf0.format(v / 1000) + ' tys.'; } } };
+  var cMix = new Chart($('cMix'), {
+    type: 'doughnut',
+    data: { labels: INST.map(function (i) { return i.name; }), datasets: [{ data: [], backgroundColor: INST.map(function (i) { return i.color; }), borderColor: '#15161d', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.label + ': ' + c.raw + '%'; } } } } }
+  });
+  var cScen = new Chart($('cScen'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Pesymistyczny (−2 p.p.)', data: [], borderColor: RED, pointRadius: 0, tension: 0.2 },
+      { label: 'Bazowy', data: [], borderColor: GOLD, pointRadius: 0, tension: 0.2, borderWidth: 3 },
+      { label: 'Optymistyczny (+2 p.p.)', data: [], borderColor: '#22c55e', pointRadius: 0, tension: 0.2 },
+      { label: 'Suma wpłat', data: [], borderColor: '#8b92a0', borderDash: [6, 4], pointRadius: 0 } ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } }, scales: { y: axisZl } }
+  });
+  var cGrow = new Chart($('cGrow'), {
+    type: 'line',
+    data: { labels: [], datasets: INST.map(function (it) {
+      return { label: it.name, data: [], borderColor: it.color, backgroundColor: it.color + 'aa', fill: true, pointRadius: 0, tension: 0.2, stack: 'v', borderWidth: 1 };
+    }).concat([{ label: 'Suma wpłat', data: [], borderColor: '#fff', borderDash: [6, 4], pointRadius: 0, fill: false, stack: 'c', borderWidth: 2 }]) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } },
+      scales: { y: Object.assign({ stacked: true }, axisZl) } }
+  });
+
+  function yearly(arr, T) { var o = [], t; for (t = 0; t <= T; t += 12) o.push(arr[t]); return o; }
+  function totalSeries(r) { var o = [], t, i; for (t = 0; t <= r.T; t++) { var s = 0; for (i = 0; i < INST.length; i++) s += r.vals[i][t]; o.push(s); } return o; }
+
+  // ---------- update ----------
+  function kpi(label, value, sub, hl, neg) {
+    return '<div class="stat' + (hl ? ' hl' : '') + '"><div class="value' + (neg ? ' neg' : '') + '">' + value + '</div><div class="label">' + label + '</div>' + (sub ? '<div class="delta">' + sub + '</div>' : '') + '</div>';
+  }
+  function update() {
+    var base = sim(0), pes = sim(-0.02), opt = sim(0.02), noTer = sim(0, true);
+    $('v_dep').textContent = zl(S.dep); $('v_init').textContent = zl(S.init);
+    $('v_years').textContent = S.years + ' ' + (S.years === 1 ? 'rok' : (S.years < 5 ? 'lata' : 'lat'));
+    $('v_fxc').textContent = pct(S.fxc, 2);
+    var wsum = S.w.reduce(function (a, b) { return a + b; }, 0), wret = 0, wter = 0;
+    INST.forEach(function (it, i) {
+      $('vr_' + i).textContent = pct(S.ret[i]); $('vw_' + i).textContent = S.w[i] + '%';
+      $('fr_' + i).textContent = pct(S.ret[i]); $('ft_' + i).textContent = pct(S.ter[i], 2);
+      $('rw_' + i).value = S.w[i];
+      var p = base.perInst[i];
+      $('res_' + i).innerHTML = '<span>Wpłacono: <b>' + zl(p.paid) + '</b></span><span>Wartość: <b>' + zl(p.net) + '</b></span>';
+      wret += S.ret[i] * S.w[i] / 100; wter += S.ter[i] * S.w[i] / 100;
+    });
+    $('allocSum').textContent = 'Suma alokacji: ' + wsum + '%  ·  ważona prognoza roczna: ' + pct(wret) + '  ·  ważona opłata roczna: ' + pct(wter, 2);
+
+    var irrv = irr(base), profit = base.after - base.paid;
+    $('kpis').innerHTML =
+      kpi('Suma wpłat', zl(base.paid), S.years * 12 + ' wpłat miesięcznych') +
+      kpi('Wartość portfela po kosztach' + (S.belka ? ' i podatku' : ''), zl(base.after), '', true) +
+      kpi('Zysk', zl(profit), base.paid ? (profit >= 0 ? '+' : '−') + nf0.format(Math.abs(profit / base.paid) * 100) + '% wpłat' : '', false, profit < 0) +
+      kpi('Średnioroczna stopa zwrotu (IRR)', irrv === null ? '—' : pct(irrv), 'po kosztach i podatku') +
+      kpi('Scenariusz pesymistyczny', zl(pes.after), '−2 p.p. rocznie') +
+      kpi('Scenariusz optymistyczny', zl(opt.after), '+2 p.p. rocznie');
+
+    // tables
+    var h = '<thead><tr><th>Instrument</th><th>Alokacja</th><th>Wpłacono</th><th>Wartość przed sprzedażą</th><th>Po sprzedaży (po kosztach)</th><th>Zysk</th></tr></thead><tbody>';
+    INST.forEach(function (it, i) {
+      var p = base.perInst[i], g = p.net - p.paid;
+      h += '<tr><td>' + it.name + '</td><td>' + S.w[i] + '%</td><td>' + zl(p.paid) + '</td><td>' + zl(p.gross) + '</td><td>' + zl(p.net) + '</td><td' + (g < 0 ? ' class="neg"' : '') + '>' + zl(g) + '</td></tr>';
+    });
+    h += '<tr class="key"><td>Razem</td><td>' + wsum + '%</td><td>' + zl(base.paid) + '</td><td>' + zl(base.gross) + '</td><td>' + zl(base.net) + '</td><td>' + zl(base.net - base.paid) + '</td></tr></tbody>';
+    $('tInst').innerHTML = h;
+
+    var fxIn = 0, fxOut = 0, i;
+    for (i = 0; i < INST.length; i++) if (S.fx[i]) {
+      fxIn += (S.init + S.dep * base.T) * S.w[i] / 100 * S.fxc;
+      fxOut += base.perInst[i].gross * S.fxc;
+    }
+    var terDrag = Math.max(0, noTer.gross - base.gross);
+    var c = '<thead><tr><th>Pozycja</th><th>Kwota</th></tr></thead><tbody>' +
+      '<tr><td>Koszt przewalutowania przy zakupach (zł → USD)</td><td>' + zl(fxIn) + '</td></tr>' +
+      '<tr><td>Koszt przewalutowania przy sprzedaży (USD → zł)</td><td>' + zl(fxOut) + '</td></tr>' +
+      '<tr><td>Opłaty roczne instrumentów (TER) — wpływ na wartość końcową</td><td>' + zl(terDrag) + '</td></tr>' +
+      '<tr><td>Podatek od zysków kapitałowych' + (S.belka ? ' (19%)' : ' (wyłączony)') + '</td><td>' + zl(base.tax) + '</td></tr>' +
+      '<tr class="key"><td>Łączny koszt</td><td>' + zl(fxIn + fxOut + terDrag + base.tax) + '</td></tr></tbody>';
+    $('tCost').innerHTML = c;
+
+    // charts
+    cMix.data.datasets[0].data = S.w.slice(); cMix.update('none');
+    var years = []; for (var y = 0; y <= S.years; y++) years.push(y === 0 ? 'Start' : 'Rok ' + y);
+    var net = function (r) { return yearly(totalSeries(r), r.T); };
+    cScen.data.labels = years;
+    cScen.data.datasets[0].data = net(pes); cScen.data.datasets[1].data = net(base); cScen.data.datasets[2].data = net(opt);
+    cScen.data.datasets[3].data = yearly(base.contrib, base.T); cScen.update('none');
+    cGrow.data.labels = years;
+    INST.forEach(function (it, k) { cGrow.data.datasets[k].data = yearly(base.vals[k], base.T); });
+    cGrow.data.datasets[INST.length].data = yearly(base.contrib, base.T); cGrow.update('none');
+  }
+  syncInputs(); update();
+  $('reset').addEventListener('click', syncInputs);
+})();
+</script>
+</body>
+</html>

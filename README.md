@@ -60,6 +60,11 @@ Portfolio z zakresu analizy finansowej i FP&A, w którym pokazuję, jak przekła
     <div class="tool-desc">Symulacja spadku raty i kapitału z uwzględnieniem nadpłat.</div>
     <div class="tool-cta">Otwórz →</div>
   </a>
+  <a class="tool-card" href="./finance/kalkulator-inwestowania.html">
+    <div class="tool-title">Kalkulator inwestowania</div>
+    <div class="tool-desc">Portfel ze złota, ETF na S&amp;P 500, mWIG40TR i obligacji skarbowych z kosztami przewalutowania.</div>
+    <div class="tool-cta">Otwórz →</div>
+  </a>
 </div>
 
 ### Badania {#badania}
