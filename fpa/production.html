@@ -1,0 +1,476 @@
+---
+---
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model finansowy produkcji — FP&A</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --card: #15161d;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f3f5;
+    --muted: #8b92a0;
+    --accent: #d4af37;
+    --accent2: #4f8dff;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Times New Roman", Times, serif;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 36px 0 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 1em; max-width: 820px; line-height: 1.5; }
+  button, input, select { font-family: inherit; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; font-size: 0.95em; font-weight: 600;
+    border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent); color: #0a0b0f; }
+  .btn.ghost { border-color: var(--border); color: var(--muted); }
+  .btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .panel h3 { margin: 14px 0 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .sticky { position: sticky; top: 12px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl .row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88em; line-height: 1.25; }
+  .ctl .row .val { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat .value { font-size: 1.35em; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 2px; }
+  .stat .delta { font-size: 0.75em; margin-top: 4px; color: var(--muted); }
+  .stat .delta.up { color: var(--accent); }
+  .stat .delta.down { color: var(--danger); }
+  .stat.hl .value { color: var(--accent); }
+  .neg { color: var(--danger) !important; }
+
+  .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .chart-wrap h4 { margin: 0 0 2px; font-size: 1em; }
+  .chart-wrap .note { color: var(--muted); font-size: 0.8em; margin-bottom: 10px; }
+  .chart-box { position: relative; height: 320px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.key td { font-weight: 700; background: rgba(212,175,55,0.07); }
+  tr.key td:last-child, tr.key td:nth-child(2) { color: var(--accent); }
+  td.base { color: var(--muted); }
+  .sens td, .sens th { text-align: center; padding: 7px 8px; font-size: 0.85em; }
+  .sens td.rowh { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; }
+  .sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+
+  /* ---- mobile ---- */
+  .layout > *, .two > *, .chart-wrap, .panel, .stat { min-width: 0; }
+  .chart-box canvas { max-width: 100%; }
+  @media (max-width: 860px) {
+    .sticky { position: static; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 14px 12px 40px; }
+    h1 { font-size: 1.3em; }
+    h2 { font-size: 1em; margin: 28px 0 10px; }
+    .subtitle { font-size: 0.92em; }
+    .actions .btn { width: 100%; text-align: center; }
+    .summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { padding: 10px 6px; }
+    .stat .value { font-size: 1.1em; }
+    .chart-wrap { padding: 12px 10px; }
+    .chart-box { height: 260px; }
+    .panel { padding: 14px 12px; }
+    th, td { padding: 6px 8px; font-size: 0.85em; }
+    .sens td, .sens th { padding: 6px 5px; font-size: 0.78em; }
+    .ctl input[type=range] { height: 28px; }
+  }
+
+  .ctl { position: relative; }
+  .lbl { cursor: help; border-bottom: 1px dotted var(--muted); }
+  .lbl .tip {
+    display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 20;
+    background: #0a0b0f; border: 1px solid var(--accent); border-radius: 8px; padding: 9px 11px;
+    font-size: 0.85em; line-height: 1.4; color: var(--text); box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    pointer-events: none; border-bottom-style: solid;
+  }
+  .lbl .tip i { display: block; margin-top: 5px; color: var(--accent); font-style: normal; font-size: 0.95em; }
+  .lbl:hover .tip, .lbl:focus .tip { display: block; }
+  .foot { color: var(--muted); font-size: 0.82em; margin-top: 30px; line-height: 1.5; }
+</style>
+{% include site-header-style.html %}
+</head>
+<body>
+<div class="container">
+  {% include site-header.html %}
+
+  <h1>Produkcja — rachunek marży, BEP i wrażliwość na koszty surowca</h1>
+  <div class="subtitle">
+    Interaktywna wersja modelu Excel: receptura (BOM) wyrobu, koszty zmienne na sztukę, marża pokrycia, EBIT, próg rentowności i analiza wrażliwości na cenę surowca i wolumen.
+    Przesuń suwaki, a tabele i wykresy przeliczą się na żywo. Dane bazowe pochodzą z arkusza „Projekt produkcja”.
+  </div>
+  <div class="actions">
+    <button class="btn ghost" id="reset" type="button">Przywróć wartości domyślne</button>
+  </div>
+
+  <div class="layout">
+    <aside class="panel sticky" id="controls"></aside>
+
+    <main>
+      <div class="summary" id="kpis"></div>
+
+      <div class="chart-wrap">
+        <h4>Od przychodu do zysku operacyjnego (EBIT)</h4>
+        <div class="note">Wykres wodospadowy: jak surowiec, energia, robocizna, opakowania i koszty stałe zjadają przychód.</div>
+        <div class="chart-box"><canvas id="cWaterfall"></canvas></div>
+      </div>
+
+      <div class="two">
+        <div class="chart-wrap">
+          <h4>Próg rentowności (BEP)</h4>
+          <div class="note">Marża pokrycia vs koszty stałe w zależności od wolumenu sprzedaży.</div>
+          <div class="chart-box"><canvas id="cBep"></canvas></div>
+        </div>
+        <div class="chart-wrap">
+          <h4>Struktura przychodu</h4>
+          <div class="note">Na co idzie każda złotówka przychodu.</div>
+          <div class="chart-box"><canvas id="cMix"></canvas></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <h2>Model — założenia i BOM</h2>
+  <div class="table-wrap"><table id="tAssump"></table></div>
+
+  <h2>Model — rachunek marży i próg rentowności</h2>
+  <div class="table-wrap"><table id="tPnl"></table></div>
+
+  <h2>Analiza wrażliwości: EBIT (zł / mies.)</h2>
+  <div class="note" style="color:var(--muted);font-size:0.85em;margin:-6px 0 10px">
+    Zmiana wolumenu sprzedaży (kolumny) i ceny surowca (wiersze) względem bieżących założeń. Zielony = zysk, czerwony = strata. Obramowana komórka = bieżący scenariusz.
+  </div>
+  <div class="table-wrap"><table class="sens" id="tSens"></table></div>
+
+  <h2>Ryzyko surowca — wrażliwość i scenariusz 12 miesięcy</h2>
+  <div class="two">
+    <div class="chart-wrap">
+      <h4>EBIT a cena surowca</h4>
+      <div class="note">Przy bieżącym wolumenie: jaka cena surowca doprowadza do zerowego zysku.</div>
+      <div class="chart-box"><canvas id="cRaw"></canvas></div>
+    </div>
+    <div class="chart-wrap">
+      <h4>Scenariusz: drożejący surowiec</h4>
+      <div class="note">Rozszerzenie modelu: stały miesięczny wzrost ceny surowca i część wzrostu przerzucana na cenę sprzedaży.</div>
+      <div class="ctl"><div class="row"><span>Wzrost ceny surowca miesięcznie</span><span class="val" id="gVal"></span></div>
+        <input type="range" id="growth" min="0" max="5" step="0.25" value="1"></div>
+      <div class="ctl"><div class="row"><span>Przeniesienie wzrostu na cenę sprzedaży</span><span class="val" id="pVal"></span></div>
+        <input type="range" id="pass" min="0" max="100" step="5" value="0"></div>
+      <div class="chart-box" style="height:230px"><canvas id="cProj"></canvas></div>
+    </div>
+  </div>
+
+  <h2>Wnioski z modelu</h2>
+  <div class="panel" style="line-height:1.6">
+    <p style="margin-top:0">Nawet przy skoku ceny surowca o +25% firma wychodzi na plus, o ile wolumen nie spadnie poniżej ok. −18%. Realnym zagrożeniem jest połączenie drogiego surowca i spadku sprzedaży (+25% / −20% daje −2 370 zł).</p>
+    <p style="margin-bottom:0">W celu maksymalizacji zysku firma powinna dążyć do maksymalizacji sprzedaży i obniżania cen surowca.</p>
+  </div>
+
+  <div class="foot">
+    Model ma charakter ilustracyjny. Koszty zmienne na sztukę = surowiec z odpadem + energia + robocizna bezpośrednia + opakowanie (receptura BOM); marża pokrycia = przychód − koszty zmienne; EBIT = marża pokrycia − koszty stałe;
+    BEP (szt.) = koszty stałe / marża pokrycia na sztukę. Koszty stałe rosną z wolumenem: część wspólna + część skalująca się (udziały edytowalne; to założenia modelu, nie dane z Excela).
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFS = [
+    { g: 'Wolumen i ceny', items: [
+      { id: 'vol', label: 'Wolumen sprzedaży (szt. / mies.)', min: 200, max: 3000, step: 50, base: 1000, f: 'int' },
+      { id: 'price', label: 'Cena sprzedaży netto (zł / szt.)', min: 120, max: 450, step: 5, base: 250, f: 'zl' },
+      { id: 'raw', label: 'Cena surowca bazowego (zł / kg)', min: 8, max: 40, step: 0.5, base: 18, f: 'zl1' },
+      { id: 'en', label: 'Cena energii elektrycznej (zł / kWh)', min: 0.4, max: 2, step: 0.01, base: 0.95, f: 'zl2' },
+      { id: 'rate', label: 'Stawka roboczogodziny (zł)', min: 30, max: 100, step: 1, base: 55, f: 'zl' } ] },
+    { g: 'BOM — receptura na 1 szt.', items: [
+      { id: 'kg', label: 'Zużycie surowca (kg / szt.)', min: 2, max: 8, step: 0.1, base: 4.5, f: 'kg' },
+      { id: 'scrap', label: 'Współczynnik odpadu technologicznego', min: 0, max: 0.2, step: 0.005, base: 0.05, f: 'pct' },
+      { id: 'kwh', label: 'Zużycie energii maszyn (kWh / szt.)', min: 4, max: 25, step: 0.5, base: 12, f: 'kwh' },
+      { id: 'hrs', label: 'Czas pracy bezpośredniej (h / szt.)', min: 0.2, max: 1.5, step: 0.05, base: 0.6, f: 'h' },
+      { id: 'pack', label: 'Opakowania i materiały pomocnicze (zł / szt.)', min: 2, max: 20, step: 0.5, base: 8.5, f: 'zl1' } ] },
+    { g: 'Koszty stałe zakładu (zł / mies.)', items: [
+      { id: 'hall', label: 'Wynajem hali i amortyzacja maszyn', min: 10000, max: 90000, step: 500, base: 28000, f: 'zl' },
+      { id: 'adm', label: 'Administracja i nadzór (pośrednie)', min: 10000, max: 100000, step: 500, base: 32000, f: 'zl' },
+      { id: 'maint', label: 'Utrzymanie ruchu, ubezpieczenia, leasingi', min: 5000, max: 60000, step: 500, base: 15000, f: 'zl' } ] },
+    { g: 'Skalowanie kosztów stałych z wolumenem', items: [
+      { id: 'sHall', label: 'Hala i maszyny — część rosnąca z wolumenem', min: 0, max: 1, step: 0.05, base: 0.3, f: 'pct0' },
+      { id: 'sAdm', label: 'Administracja — część rosnąca z wolumenem', min: 0, max: 1, step: 0.05, base: 0.2, f: 'pct0' },
+      { id: 'sMaint', label: 'Utrzymanie ruchu — część rosnąca z wolumenem', min: 0, max: 1, step: 0.05, base: 0.4, f: 'pct0' } ] }
+  ];
+  // koszty stałe skalują się z wolumenem względem punktu odniesienia (1000 szt. = wartości z Excela)
+  var DRV = 'vol', REF = 1000;
+  var SC = [{ id: 'hall', s: 'sHall' }, { id: 'adm', s: 'sAdm' }, { id: 'maint', s: 'sMaint' }];
+  function sf(share, n) { return (1 - share) + share * n / REF; }
+  var TIPS = {"vol": ["Ile sztuk wyrobu gotowego sprzedajemy w miesiącu.", "Przychód = wolumen × cena sprzedaży"], "price": ["Cena sprzedaży netto jednej sztuki wyrobu.", "Przychód = wolumen × cena; CM_u = cena − koszty zmienne na sztukę"], "raw": ["Cena surowca bazowego za kilogram.", "Koszt surowca na szt. = zużycie × (1 + odpad) × cena surowca"], "en": ["Cena energii elektrycznej za kWh.", "Koszt energii na szt. = zużycie kWh × cena kWh"], "rate": ["Stawka roboczogodziny pracy bezpośredniej.", "Koszt robocizny na szt. = czas pracy × stawka"], "kg": ["Ile kilogramów surowca (netto, bez odpadu) potrzeba na jedną sztukę — receptura BOM.", "Koszt surowca na szt. = zużycie × (1 + odpad) × cena surowca"], "kwh": ["Zużycie energii przez maszyny na wytworzenie jednej sztuki.", "Koszt energii na szt. = zużycie kWh × cena kWh"], "hrs": ["Czas pracy bezpośredniej potrzebny na jedną sztukę.", "Koszt robocizny na szt. = czas pracy × stawka"], "pack": ["Opakowania i materiały pomocnicze przypadające na jedną sztukę.", "Koszty zmienne na szt. = surowiec + energia + robocizna + opakowanie"], "scrap": ["Współczynnik odpadu technologicznego: o ile więcej surowca zużywamy niż wynika z receptury.", "Surowiec z odpadem = zużycie × (1 + współczynnik odpadu)"], "hall": ["Wynajem hali i amortyzacja maszyn (koszt stały).", "Koszty stałe (FC) = hala i maszyny + administracja + utrzymanie ruchu"], "adm": ["Wynagrodzenia administracji i nadzoru (koszty pośrednie).", "Koszty stałe (FC) = hala i maszyny + administracja + utrzymanie ruchu"], "maint": ["Utrzymanie ruchu, ubezpieczenia, leasingi i księgowość.", "Koszty stałe (FC) = hala i maszyny + administracja + utrzymanie ruchu"], "sHall": ["Jaka część kosztu hali i amortyzacji maszyn rośnie wraz z wolumenem produkcji (reszta jest stała).", "Koszt = baza × [(1 − udział) + udział × wolumen / 1000]"], "sAdm": ["Jaka część kosztu administracji i nadzoru rośnie wraz z wolumenem produkcji (reszta jest stała).", "Koszt = baza × [(1 − udział) + udział × wolumen / 1000]"], "sMaint": ["Jaka część kosztu utrzymania ruchu i leasingów rośnie wraz z wolumenem produkcji (reszta jest stała).", "Koszt = baza × [(1 − udział) + udział × wolumen / 1000]"]};
+  var BASE = {}, P = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { BASE[it.id] = it.base; P[it.id] = it.base; }); });
+  var LABEL = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { LABEL[it.id] = it; }); });
+
+  var nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmt = {
+    int: function (v) { return nf0.format(v); },
+    zl: function (v) { return nf0.format(v) + ' zł'; },
+    zl1: function (v) { return nf1.format(v) + ' zł'; },
+    zl2: function (v) { return nf2.format(v) + ' zł'; },
+    pct: function (v) { return nf1.format(v * 100) + '%'; },
+    pct0: function (v) { return nf0.format(v * 100) + '%'; },
+    kg: function (v) { return nf1.format(v) + ' kg'; },
+    kwh: function (v) { return nf1.format(v) + ' kWh'; },
+    h: function (v) { return nf2.format(v) + ' h'; }
+  };
+  var zl = fmt.zl, pc = fmt.pct;
+
+  function calc(p, ov) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    if (ov) for (var k2 in ov) q[k2] = ov[k2];
+    var rawU = q.kg * (1 + q.scrap) * q.raw, enU = q.kwh * q.en, labU = q.hrs * q.rate, packU = q.pack;
+    var vcu = rawU + enU + labU + packU, rev = q.vol * q.price, vc = q.vol * vcu;
+    var cm = rev - vc, cmu = q.price - vcu, cmp = rev ? cm / rev : 0, fc = q.hall + q.adm + q.maint, ebit = cm - fc;
+    var bepQ = cmu > 0 ? Math.ceil(fc / cmu - 1e-9) : Infinity, bepRev = cmp > 0 ? fc / cmp : Infinity;
+    return { vol: q.vol, rawU: rawU, enU: enU, labU: labU, packU: packU, vcu: vcu, rev: rev, vc: vc,
+      rawT: q.vol * rawU, enT: q.vol * enU, labT: q.vol * labU, packT: q.vol * packU,
+      cm: cm, cmu: cmu, cmp: cmp, fc: fc, ebit: ebit, ebitp: rev ? ebit / rev : 0,
+      bepQ: bepQ, bepRev: bepRev, safety: isFinite(bepQ) && q.vol ? (q.vol - bepQ) / q.vol : null };
+  }
+  var B = calc(BASE);
+
+  // ---------- controls ----------
+  var ctl = document.getElementById('controls'), inputs = {}, vals = {};
+  DEFS.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g.g; ctl.appendChild(h);
+    g.items.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'ctl';
+      var tp = TIPS[it.id] || ['', ''];
+      d.innerHTML = '<div class="row"><span class="lbl" tabindex="0">' + it.label + '<span class="tip">' + tp[0] + '<i>Wzór: ' + tp[1] + '</i></span></span><span class="val"></span></div>' +
+        '<input type="range" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.base + '">';
+      var inp = d.querySelector('input'), v = d.querySelector('.val');
+      inputs[it.id] = inp; vals[it.id] = v;
+      inp.addEventListener('input', function () {
+        var old = P[it.id]; P[it.id] = parseFloat(inp.value);
+        if (it.id === DRV) rescale(old, P[it.id]);
+        update();
+      });
+      ctl.appendChild(d);
+    });
+  });
+  function rescale(oldN, newN) {
+    SC.forEach(function (c) {
+      var it = LABEL[c.id], ratio = sf(P[c.s], newN) / sf(P[c.s], oldN);
+      P[c.id] = Math.min(it.max, Math.max(it.min, P[c.id] * ratio));
+      inputs[c.id].value = P[c.id];
+    });
+  }
+  var gr = document.getElementById('growth'), ps = document.getElementById('pass');
+  document.getElementById('reset').addEventListener('click', function () {
+    for (var k in BASE) { P[k] = BASE[k]; inputs[k].value = BASE[k]; }
+    gr.value = 1; ps.value = 0; update();
+  });
+  gr.addEventListener('input', update); ps.addEventListener('input', update);
+
+  // ---------- charts ----------
+  Chart.defaults.color = '#8b92a0';
+  Chart.defaults.font.family = '"Times New Roman", Times, serif';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+  var GOLD = '#d4af37', BLUE = '#4f8dff', RED = '#ff6b6b', GREY = '#5b6270';
+  var axisZl = { ticks: { callback: function (v) { return nf0.format(v / 1000) + ' tys.'; } } };
+
+  var cW = new Chart(document.getElementById('cWaterfall'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var r = c.raw; return zl(Math.abs(r[1] - r[0])); } } } },
+      scales: { y: axisZl } }
+  });
+  var cB = new Chart(document.getElementById('cBep'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'Marża pokrycia (zł)', data: [], borderColor: GOLD, pointRadius: 0 },
+      { label: 'Koszty stałe (zł)', data: [], borderColor: RED, pointRadius: 0, borderDash: [6, 4] },
+      { label: 'BEP', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżący wolumen', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf0.format(c.parsed.x) + ' szt. / ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'Wolumen sprzedaży (szt. / mies.)' } }, y: axisZl } }
+  });
+  var cM = new Chart(document.getElementById('cMix'), {
+    type: 'doughnut',
+    data: { labels: ['Surowiec (z odpadem)', 'Energia', 'Robocizna bezpośrednia', 'Opakowania', 'Koszty stałe', 'EBIT'],
+      datasets: [{ data: [], backgroundColor: ['#6b7280', '#f59e0b', '#8b5cf6', BLUE, '#14b8a6', GOLD], borderColor: '#15161d', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + Math.max(b, 0); }, 0);
+          return c.label + ': ' + zl(c.raw) + ' (' + pc(c.raw / t) + ')'; } } } } }
+  });
+  var cR = new Chart(document.getElementById('cRaw'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'EBIT (zł)', data: [], borderColor: GOLD, backgroundColor: 'rgba(212,175,55,0.12)', fill: { target: 'origin' }, pointRadius: 0 },
+      { label: 'Cena surowca przy EBIT = 0', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżąca cena surowca', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf1.format(c.parsed.x) + ' zł/kg / EBIT ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'Cena surowca (zł / kg)' } }, y: axisZl } }
+  });
+  var cP = new Chart(document.getElementById('cProj'), {
+    type: 'bar',
+    data: { labels: [], datasets: [
+      { label: 'EBIT miesięczny', data: [], backgroundColor: GOLD, borderRadius: 3, order: 2 },
+      { label: 'EBIT narastająco', data: [], type: 'line', borderColor: BLUE, backgroundColor: BLUE, tension: 0.25, pointRadius: 3, order: 1 } ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } },
+      scales: { y: axisZl } }
+  });
+
+  // ---------- render ----------
+  function kpi(label, value, delta, hl, neg) {
+    return '<div class="stat' + (hl ? ' hl' : '') + '"><div class="value' + (neg ? ' neg' : '') + '">' + value + '</div><div class="label">' + label + '</div>' + (delta || '') + '</div>';
+  }
+  function dl(cur, base, kind) {
+    var d = cur - base; if (!isFinite(d)) return '';
+    if (Math.abs(d) < (kind === 'pp' ? 0.0005 : 0.5)) return '<div class="delta">= baza</div>';
+    var txt = kind === 'pp' ? (d > 0 ? '+' : '−') + nf1.format(Math.abs(d) * 100) + ' p.p.' : (d > 0 ? '+' : '−') + nf0.format(Math.abs(d)) + (kind === 'zl' ? ' zł' : '');
+    var good = kind === 'bep' ? d < 0 : d > 0;
+    return '<div class="delta ' + (good ? 'up' : 'down') + '">' + txt + ' vs baza</div>';
+  }
+
+  function update() {
+    var r = calc(P);
+    for (var k in vals) vals[k].textContent = fmt[LABEL[k].f](P[k]);
+
+    document.getElementById('kpis').innerHTML =
+      kpi('Przychód / mies.', zl(r.rev), dl(r.rev, B.rev, 'zl')) +
+      kpi('Koszt zmienny / szt.', zl2(r.vcu), '') +
+      kpi('Marża pokrycia (CM %)', pc(r.cmp), dl(r.cmp, B.cmp, 'pp')) +
+      kpi('EBIT / mies.', zl(r.ebit), dl(r.ebit, B.ebit, 'zl'), true, r.ebit < 0) +
+      kpi('Marża EBIT', pc(r.ebitp), dl(r.ebitp, B.ebitp, 'pp'), false, r.ebit < 0) +
+      kpi('CM na sztukę', zl2(r.cmu), '') +
+      kpi('BEP (szt.)', isFinite(r.bepQ) ? nf0.format(r.bepQ) : 'brak', isFinite(r.bepQ) ? dl(r.bepQ, B.bepQ, 'bep') : '') +
+      kpi('Margines bezpieczeństwa', r.safety === null ? 'brak' : pc(r.safety), r.safety === null ? '' : dl(r.safety, B.safety, 'pp'), false, r.safety !== null && r.safety < 0);
+
+    var rows = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    DEFS.forEach(function (g) { g.items.forEach(function (it) {
+      var ch = P[it.id] !== it.base;
+      rows += '<tr><td>' + it.label + '</td><td' + (ch ? ' style="color:var(--accent);font-weight:700"' : '') + '>' + fmt[it.f](P[it.id]) + '</td><td class="base">' + fmt[it.f](it.base) + '</td></tr>';
+    }); });
+    rows += '<tr class="key"><td>Suma kosztów stałych (FC)</td><td>' + zl(r.fc) + '</td><td class="base">' + zl(B.fc) + '</td></tr></tbody>';
+    document.getElementById('tAssump').innerHTML = rows;
+
+    var L = [
+      ['Przychód ze sprzedaży (P)', 'rev', 'zl', 1],
+      ['Koszty zmienne jednostkowe (VC_u, zł / szt.)', 'vcu', 'zl2'],
+      ['  — w tym surowiec z odpadem', 'rawU', 'zl2'],
+      ['  — w tym energia', 'enU', 'zl2'],
+      ['  — w tym robocizna bezpośrednia', 'labU', 'zl2'],
+      ['  — w tym opakowanie', 'packU', 'zl2'],
+      ['Koszty zmienne całkowite (VC)', 'vc', 'zl'],
+      ['Marża pokrycia (CM)', 'cm', 'zl', 1],
+      ['Jednostkowa marża pokrycia (CM_u, zł / szt.)', 'cmu', 'zl2'],
+      ['Wskaźnik marży pokrycia (CM %)', 'cmp', 'pct'],
+      ['Koszty stałe (FC)', 'fc', 'zl'],
+      ['Zysk operacyjny (EBIT)', 'ebit', 'zl', 1],
+      ['Marża EBIT (%)', 'ebitp', 'pct'],
+      ['Ilościowy próg rentowności (BEP, szt.)', 'bepQ', 'int', 1],
+      ['Wartościowy próg rentowności (BEP, zł)', 'bepRev', 'zl', 1],
+      ['Margines bezpieczeństwa (%)', 'safety', 'pct']
+    ];
+    var h = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    L.forEach(function (l) {
+      var f = fmt[l[2]], v = r[l[1]], b = B[l[1]];
+      h += '<tr' + (l[3] ? ' class="key"' : '') + '><td>' + l[0].replace(/^  /, '&nbsp;&nbsp;&nbsp;') + '</td><td' + (v < 0 ? ' class="neg"' : '') + '>' + (v !== null && isFinite(v) ? f(v) : 'brak') + '</td><td class="base">' + (b !== null && isFinite(b) ? f(b) : 'brak') + '</td></tr>';
+    });
+    document.getElementById('tPnl').innerHTML = h + '</tbody>';
+
+    // sensitivity: volume (cols) x raw price (rows)
+    var vCh = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], mCh = [-0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2, 0.25];
+    var grid = [], mx = 0;
+    mCh.forEach(function (m) { var row = []; vCh.forEach(function (a) {
+      var e = calc(P, { vol: P.vol * (1 + a), raw: P.raw * (1 + m) }).ebit; row.push(e); mx = Math.max(mx, Math.abs(e)); }); grid.push(row); });
+    var s = '<thead><tr><th>Surowiec ↓ / Wolumen →</th>' + vCh.map(function (a) { return '<th>' + (a > 0 ? '+' : '') + Math.round(a * 100) + '%</th>'; }).join('') + '</tr></thead><tbody>';
+    grid.forEach(function (row, i) {
+      s += '<tr><td class="rowh">' + (mCh[i] > 0 ? '+' : '') + Math.round(mCh[i] * 100) + '%</td>';
+      row.forEach(function (e, j) {
+        var a = Math.min(Math.abs(e) / mx, 1) * 0.55 + 0.05;
+        var bg = e >= 0 ? 'rgba(34,197,94,' + a + ')' : 'rgba(255,107,107,' + a + ')';
+        s += '<td style="background:' + bg + '"' + (mCh[i] === 0 && vCh[j] === 0 ? ' class="cur"' : '') + '>' + nf0.format(e) + '</td>';
+      });
+      s += '</tr>';
+    });
+    document.getElementById('tSens').innerHTML = s + '</tbody>';
+
+    // waterfall
+    var steps = [r.rawT, r.enT, r.labT, r.packT, r.fc], d = [[0, r.rev]], col = [BLUE], run = r.rev;
+    steps.forEach(function (c) { d.push([run - c, run]); run -= c; col.push(GREY); });
+    d.push([Math.min(0, run), Math.max(0, run)]); col.push(run >= 0 ? GOLD : RED);
+    cW.data.labels = ['Przychód', 'Surowiec', 'Energia', 'Robocizna', 'Opakowania', 'Koszty stałe', 'EBIT'];
+    cW.data.datasets[0].data = d; cW.data.datasets[0].backgroundColor = col; cW.update('none');
+
+    // BEP
+    var maxV = Math.max(r.vol, isFinite(r.bepQ) ? r.bepQ : 0) * 1.5, pts = [], fcl = [];
+    for (var i = 0; i <= 40; i++) { var x = maxV * i / 40; pts.push({ x: x, y: r.cmu * x }); fcl.push({ x: x, y: r.fc }); }
+    cB.data.datasets[0].data = pts; cB.data.datasets[1].data = fcl;
+    cB.data.datasets[2].data = isFinite(r.bepQ) ? [{ x: r.bepQ, y: r.fc }] : [];
+    cB.data.datasets[3].data = [{ x: r.vol, y: r.cmu * r.vol }];
+    cB.update('none');
+
+    cM.data.datasets[0].data = [r.rawT, r.enT, r.labT, r.packT, r.fc, Math.max(r.ebit, 0)];
+    cM.update('none');
+
+    // EBIT vs raw price
+    var lo = P.raw * 0.7, hi = P.raw * 1.8, rp = [];
+    for (var j = 0; j <= 60; j++) { var rx = lo + (hi - lo) * j / 60; rp.push({ x: rx, y: calc(P, { raw: rx }).ebit }); }
+    var perRaw = P.kg * (1 + P.scrap), rawBE = P.vol > 0 && perRaw > 0 ? P.raw + r.ebit / (P.vol * perRaw) : null;
+    cR.data.datasets[0].data = rp;
+    cR.data.datasets[1].data = rawBE !== null && rawBE >= lo && rawBE <= hi ? [{ x: rawBE, y: 0 }] : [];
+    cR.data.datasets[2].data = [{ x: P.raw, y: r.ebit }];
+    cR.update('none');
+
+    // 12-month raw price scenario
+    var g = parseFloat(gr.value) / 100, pt = parseFloat(ps.value) / 100;
+    document.getElementById('gVal').textContent = '+' + nf2.format(g * 100) + '% m/m';
+    document.getElementById('pVal').textContent = nf0.format(pt * 100) + '%';
+    var lab = [], me = [], cum = [], c = 0;
+    for (var m = 0; m < 12; m++) {
+      var rm = P.raw * Math.pow(1 + g, m), dRaw = P.kg * (1 + P.scrap) * (rm - P.raw);
+      var e = calc(P, { raw: rm, price: P.price + pt * dRaw }).ebit;
+      c += e; lab.push('M' + (m + 1)); me.push(e); cum.push(c);
+    }
+    cP.data.labels = lab; cP.data.datasets[0].data = me; cP.data.datasets[1].data = cum; cP.update('none');
+  }
+  function zl2(v) { return fmt.zl2(v); }
+  update();
+})();
+</script>
+</body>
+</html>

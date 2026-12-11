@@ -41,4 +41,10 @@
   .nav-menu a { padding: 8px 12px; border-radius: 6px; white-space: nowrap; }
   .nav-menu a:hover { background: rgba(255,255,255,0.06); }
   .site-nav { line-height: 1.65; font-size: 16px; }
+  @media (max-width: 600px) {
+    .site-nav { gap: 14px; flex-wrap: wrap; }
+    .nav-dropdown { position: static; }
+    .nav-menu { left: 12px; right: 12px; top: auto; transform: none; min-width: 0 !important; margin-top: 10px; max-height: 70vh; overflow-y: auto; }
+    .nav-menu a { white-space: normal; }
+  }
 </style>

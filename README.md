@@ -40,14 +40,34 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor i
     <div class="tool-desc">Interaktywny model obłożenia foteli, marży pokrycia i progu rentowności gabinetu.</div>
     <div class="tool-cta">Otwórz →</div>
   </a>
-  <div class="tool-card tool-card-soon">
+  <a class="tool-card" href="./fpa/production.html">
     <div class="tool-title">Produkcja</div>
-    <div class="tool-desc">Model finansowy przedsiębiorstwa produkcyjnego.</div>
-    <div class="tool-cta">Wkrótce</div>
-  </div>
+    <div class="tool-desc">Interaktywny model receptury (BOM), marży pokrycia i wrażliwości na cenę surowca.</div>
+    <div class="tool-cta">Otwórz →</div>
+  </a>
   <div class="tool-card tool-card-soon">
     <div class="tool-title">Ubezpieczenia</div>
     <div class="tool-desc">Model finansowy usług ubezpieczeniowych dla firm.</div>
+    <div class="tool-cta">Wkrótce</div>
+  </div>
+  <div class="tool-card tool-card-soon">
+    <div class="tool-title">IT SaaS</div>
+    <div class="tool-desc">Model finansowy firmy software jako usługi (subskrypcje, MRR, churn).</div>
+    <div class="tool-cta">Wkrótce</div>
+  </div>
+  <div class="tool-card tool-card-soon">
+    <div class="tool-title">Piekarnia</div>
+    <div class="tool-desc">Model finansowy piekarni (produkcja, sprzedaż detaliczna, marża).</div>
+    <div class="tool-cta">Wkrótce</div>
+  </div>
+  <div class="tool-card tool-card-soon">
+    <div class="tool-title">Centrum Handlowe</div>
+    <div class="tool-desc">Model finansowy centrum handlowego (najem, obłożenie, koszty operacyjne).</div>
+    <div class="tool-cta">Wkrótce</div>
+  </div>
+  <div class="tool-card tool-card-soon">
+    <div class="tool-title">Biuro Nieruchomości</div>
+    <div class="tool-desc">Model finansowy biura nieruchomości (prowizje, transakcje, koszty stałe).</div>
     <div class="tool-cta">Wkrótce</div>
   </div>
 </div>
