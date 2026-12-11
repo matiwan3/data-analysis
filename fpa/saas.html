@@ -1,0 +1,489 @@
+---
+---
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model finansowy IT SaaS — FP&A</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --card: #15161d;
+    --border: rgba(255,255,255,0.08);
+    --text: #f1f3f5;
+    --muted: #8b92a0;
+    --accent: #d4af37;
+    --accent2: #4f8dff;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Times New Roman", Times, serif;
+    margin: 0;
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 36px 0 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 1em; max-width: 820px; line-height: 1.5; }
+  button, input, select { font-family: inherit; }
+
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn {
+    display: inline-block; padding: 9px 16px; border-radius: 8px; font-size: 0.95em; font-weight: 600;
+    border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent); color: #0a0b0f; }
+  .btn.ghost { border-color: var(--border); color: var(--muted); }
+  .btn.ghost:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .panel h3 { margin: 14px 0 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .sticky { position: sticky; top: 12px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl .row { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88em; line-height: 1.25; }
+  .ctl .row .val { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat .value { font-size: 1.35em; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.8em; margin-top: 2px; }
+  .stat .delta { font-size: 0.75em; margin-top: 4px; color: var(--muted); }
+  .stat .delta.up { color: var(--accent); }
+  .stat .delta.down { color: var(--danger); }
+  .stat.hl .value { color: var(--accent); }
+  .neg { color: var(--danger) !important; }
+
+  .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .chart-wrap h4 { margin: 0 0 2px; font-size: 1em; }
+  .chart-wrap .note { color: var(--muted); font-size: 0.8em; margin-bottom: 10px; }
+  .chart-box { position: relative; height: 320px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.key td { font-weight: 700; background: rgba(212,175,55,0.07); }
+  tr.key td:last-child, tr.key td:nth-child(2) { color: var(--accent); }
+  td.base { color: var(--muted); }
+  .sens td, .sens th { text-align: center; padding: 7px 8px; font-size: 0.85em; }
+  .sens td.rowh { background: rgba(255,255,255,0.04); color: var(--muted); font-weight: 600; }
+  .sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+
+  /* ---- mobile ---- */
+  .layout > *, .two > *, .chart-wrap, .panel, .stat { min-width: 0; }
+  .chart-box canvas { max-width: 100%; }
+  @media (max-width: 860px) {
+    .sticky { position: static; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 14px 12px 40px; }
+    h1 { font-size: 1.3em; }
+    h2 { font-size: 1em; margin: 28px 0 10px; }
+    .subtitle { font-size: 0.92em; }
+    .actions .btn { width: 100%; text-align: center; }
+    .summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { padding: 10px 6px; }
+    .stat .value { font-size: 1.1em; }
+    .chart-wrap { padding: 12px 10px; }
+    .chart-box { height: 260px; }
+    .panel { padding: 14px 12px; }
+    th, td { padding: 6px 8px; font-size: 0.85em; }
+    .sens td, .sens th { padding: 6px 5px; font-size: 0.78em; }
+    .ctl input[type=range] { height: 28px; }
+  }
+
+  .ctl { position: relative; }
+  .lbl { cursor: help; border-bottom: 1px dotted var(--muted); }
+  .lbl .tip {
+    display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 20;
+    background: #0a0b0f; border: 1px solid var(--accent); border-radius: 8px; padding: 9px 11px;
+    font-size: 0.85em; line-height: 1.4; color: var(--text); box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    pointer-events: none; border-bottom-style: solid;
+  }
+  .lbl .tip i { display: block; margin-top: 5px; color: var(--accent); font-style: normal; font-size: 0.95em; }
+  .lbl:hover .tip, .lbl:focus .tip { display: block; }
+  .foot { color: var(--muted); font-size: 0.82em; margin-top: 30px; line-height: 1.5; }
+</style>
+{% include site-header-style.html %}
+</head>
+<body>
+<div class="container">
+  {% include site-header.html %}
+
+  <h1>IT SaaS — MRR, marże, CAC payback i próg rentowności</h1>
+  <div class="subtitle">
+    Interaktywna wersja modelu Excel dla firmy software jako usługi: baza klientów i churn, przychód abonamentowy (MRR), marża produktowa (Gross Margin), marża po akwizycji, EBIT, próg rentowności oraz wskaźniki SaaS (CAC payback, LTV/CAC).
+    Przesuń suwaki, a tabele i wykresy przeliczą się na żywo. Dane bazowe pochodzą z arkusza „Projekt IT SaaS”.
+  </div>
+  <div class="actions">
+    <button class="btn ghost" id="reset" type="button">Przywróć wartości domyślne</button>
+  </div>
+
+  <div class="layout">
+    <aside class="panel sticky" id="controls"></aside>
+
+    <main>
+      <div class="summary" id="kpis"></div>
+
+      <div class="chart-wrap">
+        <h4>Od MRR do zysku operacyjnego (EBIT)</h4>
+        <div class="note">Wykres wodospadowy: jak koszty chmury, wsparcia, akwizycji i koszty stałe zjadają przychód abonamentowy.</div>
+        <div class="chart-box"><canvas id="cWaterfall"></canvas></div>
+      </div>
+
+      <div class="two">
+        <div class="chart-wrap">
+          <h4>Próg rentowności (BEP)</h4>
+          <div class="note">Marża I vs koszty stałe i akwizycji w zależności od liczby aktywnych klientów.</div>
+          <div class="chart-box"><canvas id="cBep"></canvas></div>
+        </div>
+        <div class="chart-wrap">
+          <h4>Struktura MRR</h4>
+          <div class="note">Na co idzie każda złotówka przychodu abonamentowego.</div>
+          <div class="chart-box"><canvas id="cMix"></canvas></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <h2>Model — założenia</h2>
+  <div class="table-wrap"><table id="tAssump"></table></div>
+
+  <h2>Model — marża I, II i próg rentowności</h2>
+  <div class="table-wrap"><table id="tPnl"></table></div>
+
+  <h2>Analiza wrażliwości: EBIT (zł / mies.)</h2>
+  <div class="note" style="color:var(--muted);font-size:0.85em;margin:-6px 0 10px">
+    Zmiana średniego abonamentu ARPU (kolumny) i kosztu pozyskania klienta CAC (wiersze) względem bieżących założeń. Zielony = zysk, czerwony = strata. Obramowana komórka = bieżący scenariusz.
+  </div>
+  <div class="table-wrap"><table class="sens" id="tSens"></table></div>
+
+  <h2>Cennik i wzrost — wrażliwość oraz scenariusz 12 miesięcy</h2>
+  <div class="two">
+    <div class="chart-wrap">
+      <h4>EBIT a cena abonamentu (ARPU)</h4>
+      <div class="note">Przy bieżącej bazie klientów: jakie ARPU doprowadza do zerowego zysku.</div>
+      <div class="chart-box"><canvas id="cArpu"></canvas></div>
+    </div>
+    <div class="chart-wrap">
+      <h4>Scenariusz: wzrost bazy klientów i upsell</h4>
+      <div class="note" id="projNote">Rozszerzenie modelu: rosnąca liczba nowych klientów i wzrost ARPU (nowe plany taryfowe) przy bieżącym churnie.</div>
+      <div class="ctl"><div class="row"><span>Wzrost liczby nowych klientów miesięcznie</span><span class="val" id="gVal"></span></div>
+        <input type="range" id="growth" min="0" max="10" step="0.5" value="0"></div>
+      <div class="ctl"><div class="row"><span>Wzrost ARPU miesięcznie (upsell)</span><span class="val" id="uVal"></span></div>
+        <input type="range" id="upsell" min="0" max="3" step="0.25" value="0"></div>
+      <div class="chart-box" style="height:230px"><canvas id="cProj"></canvas></div>
+    </div>
+  </div>
+
+  <h2>Wnioski z modelu</h2>
+  <div class="panel" style="line-height:1.6">
+    <p style="margin-top:0">Podwyżka cennika (ARPU) działa ponad 3-krotnie silniej niż cięcie kosztów akwizycji (CAC): podniesienie abonamentu o 15% (bez zmiany CAC) wyprowadza spółkę na plus (+3 150,54 zł EBIT), podczas gdy nawet ścięcie kosztów pozyskania klienta o 25% przy obecnym cenniku nadal zostawia stratę −8 304,42 zł.</p>
+    <p>Niska wrażliwość na wzrost kosztów reklamy przy rewizji cennika: jeśli firma podniesie ARPU o 20%, pozostaje rentowna nawet przy skoku kosztów akwizycji o +25% (+927,20 zł EBIT), natomiast przy obecnym ARPU wzrost CAC o 25% pogłębia miesięczną stratę do −26 429,42 zł.</p>
+    <p style="margin-bottom:0">Priorytet operacyjny: w obecnej strukturze kosztów R&amp;D (68 000 zł) i przy 333 aktywnych klientach optymalizacja kampanii reklamowych sama w sobie nie domknie progu rentowności — kluczowe jest wdrożenie wyższych planów taryfowych (upsell / nowe progi cenowe) lub zwiększenie skali aktywnej bazy powyżej 382 kont.</p>
+  </div>
+
+  <div class="foot">
+    Model ma charakter ilustracyjny. MRR = aktywni klienci × ARPU; marża I (Gross Margin) = MRR − chmura − prowizje płatnicze − wsparcie; marża II = marża I − CAC × nowi klienci − onboarding;
+    EBIT = marża II − koszty stałe; BEP (klienci) = (koszty stałe + akwizycja + onboarding) / marża I na klienta; CAC payback = (CAC + onboarding) / marża I na klienta; LTV = marża I na klienta / churn.
+    Koszty stałe rosną z bazą klientów: część wspólna + część skalująca się (udziały edytowalne; to założenia modelu, nie dane z Excela).
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFS = [
+    { g: 'Baza klientów i abonament', items: [
+      { id: 'start', label: 'Aktywni klienci na start miesiąca (konta)', min: 50, max: 2000, step: 10, base: 320, f: 'int' },
+      { id: 'new', label: 'Nowi klienci w miesiącu (New Logos)', min: 0, max: 120, step: 1, base: 25, f: 'int' },
+      { id: 'churn', label: 'Miesięczny churn klientów', min: 0, max: 0.12, step: 0.0025, base: 0.035, f: 'pct' },
+      { id: 'arpu', label: 'Średni abonament miesięczny (ARPU netto)', min: 150, max: 1000, step: 10, base: 420, f: 'zl' } ] },
+    { g: 'Koszty zmienne', items: [
+      { id: 'infra', label: 'Chmura, serwery i API na klienta (zł / mies.)', min: 5, max: 100, step: 1, base: 28, f: 'zl' },
+      { id: 'comm', label: 'Prowizja operatora płatności (% MRR)', min: 0, max: 0.06, step: 0.001, base: 0.022, f: 'pct' },
+      { id: 'sup', label: 'Wsparcie i Customer Success na klienta (zł / mies.)', min: 5, max: 80, step: 1, base: 22, f: 'zl' } ] },
+    { g: 'Akwizycja klientów', items: [
+      { id: 'cac', label: 'CAC — koszt pozyskania klienta (zł)', min: 300, max: 4000, step: 50, base: 1450, f: 'zl' },
+      { id: 'onb', label: 'Onboarding nowego klienta (zł, jednorazowo)', min: 0, max: 1000, step: 10, base: 250, f: 'zl' } ] },
+    { g: 'Koszty stałe (zł / mies.)', items: [
+      { id: 'rd', label: 'Zespół R&D i utrzymanie produktu', min: 20000, max: 200000, step: 1000, base: 68000, f: 'zl' },
+      { id: 'ga', label: 'Zarząd, administracja, księgowość, prawo', min: 5000, max: 80000, step: 500, base: 18000, f: 'zl' },
+      { id: 'lic', label: 'Licencje, biuro, narzędzia, sprzęt IT', min: 2000, max: 50000, step: 500, base: 9000, f: 'zl' } ] },
+    { g: 'Skalowanie kosztów stałych z bazą klientów', items: [
+      { id: 'sRd', label: 'R&D — część rosnąca z bazą klientów', min: 0, max: 1, step: 0.05, base: 0.1, f: 'pct0' },
+      { id: 'sGa', label: 'Administracja — część rosnąca z bazą', min: 0, max: 1, step: 0.05, base: 0.25, f: 'pct0' },
+      { id: 'sLic', label: 'Licencje i biuro — część rosnąca z bazą', min: 0, max: 1, step: 0.05, base: 0.4, f: 'pct0' } ] }
+  ];
+  // koszty stałe skalują się z bazą klientów względem punktu odniesienia (320 kont = wartości z Excela)
+  var DRV = 'start', REF = 320;
+  var SC = [{ id: 'rd', s: 'sRd' }, { id: 'ga', s: 'sGa' }, { id: 'lic', s: 'sLic' }];
+  function sf(share, n) { return (1 - share) + share * n / REF; }
+  var TIPS = {"start": ["Liczba aktywnych kont (klientów) na początku miesiąca.", "Aktywni klienci = baza − utraceni + nowi"], "new": ["Ilu nowych klientów (New Logos) pozyskujemy w miesiącu.", "Aktywni klienci = baza − utraceni + nowi"], "churn": ["Miesięczny odsetek klientów, którzy rezygnują (Logo Churn).", "Utraceni = zaokrąglenie w górę(baza × churn)"], "arpu": ["Średni miesięczny abonament netto płacony przez klienta (ARPU).", "MRR = aktywni klienci × ARPU"], "infra": ["Koszt chmury, API i baz danych przypadający na jednego klienta miesięcznie.", "Koszt chmury = aktywni klienci × koszt na klienta"], "comm": ["Prowizja operatora płatności i systemu bilingowego jako procent MRR.", "Prowizje = MRR × prowizja %"], "sup": ["Zmienny koszt wsparcia klienta (Customer Success / Support) na klienta.", "Koszt wsparcia = aktywni klienci × koszt na klienta"], "cac": ["Koszt pozyskania jednego nowego klienta (reklamy B2B, outbound, prowizje SDR).", "Koszt akwizycji = nowi klienci × CAC"], "onb": ["Jednorazowy koszt wdrożenia (onboardingu) nowego klienta.", "Koszt onboardingu = nowi klienci × koszt wdrożenia"], "rd": ["Zespół R&D i utrzymanie produktu: programiści, DevOps, QA (koszt stały).", "Koszty stałe (FC) = R&D + zarząd i administracja + licencje i biuro"], "ga": ["Zarząd, administracja, księgowość i obsługa prawna (koszt stały).", "Koszty stałe (FC) = R&D + zarząd i administracja + licencje i biuro"], "lic": ["Licencje wewnętrzne, biuro, narzędzia SaaS i amortyzacja sprzętu IT.", "Koszty stałe (FC) = R&D + zarząd i administracja + licencje i biuro"], "sRd": ["Jaka część kosztu zespołu R&D rośnie wraz z bazą klientów (reszta jest stała).", "Koszt = baza kosztu × [(1 − udział) + udział × baza klientów / 320]"], "sGa": ["Jaka część kosztu zarządu i administracji rośnie wraz z bazą klientów (reszta jest stała).", "Koszt = baza kosztu × [(1 − udział) + udział × baza klientów / 320]"], "sLic": ["Jaka część kosztu licencji i biura rośnie wraz z bazą klientów (reszta jest stała).", "Koszt = baza kosztu × [(1 − udział) + udział × baza klientów / 320]"]};
+  var BASE = {}, P = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { BASE[it.id] = it.base; P[it.id] = it.base; }); });
+  var LABEL = {};
+  DEFS.forEach(function (g) { g.items.forEach(function (it) { LABEL[it.id] = it; }); });
+
+  var nf0 = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmt = {
+    int: function (v) { return nf0.format(v); },
+    zl: function (v) { return nf0.format(v) + ' zł'; },
+    zl2: function (v) { return nf2.format(v) + ' zł'; },
+    pct: function (v) { return nf1.format(v * 100) + '%'; },
+    pct0: function (v) { return nf0.format(v * 100) + '%'; },
+    mo: function (v) { return nf1.format(v) + ' mies.'; },
+    x: function (v) { return nf1.format(v) + '×'; }
+  };
+  var zl = fmt.zl, pc = fmt.pct;
+
+  function calc(p, ov) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    if (ov) for (var k2 in ov) q[k2] = ov[k2];
+    var churned = Math.ceil(q.start * q.churn - 1e-9), active = q.start - churned + q.new;
+    var mrr = active * q.arpu, infra = active * q.infra, fees = mrr * q.comm, sup = active * q.sup;
+    var gm = mrr - infra - fees - sup, gmp = mrr ? gm / mrr : 0;
+    var acq = q.new * q.cac, onb = q.new * q.onb, cm = gm - acq - onb, cmp = mrr ? cm / mrr : 0;
+    var cmu = active ? gm / active : 0, fc = q.rd + q.ga + q.lic, ebit = cm - fc;
+    var bep = cmu > 0 ? Math.ceil((fc + acq + onb) / cmu - 1e-9) : Infinity;
+    var payback = cmu > 0 ? (q.cac + q.onb) / cmu : Infinity;
+    var ltv = cmu > 0 && q.churn > 0 ? cmu / q.churn : Infinity;
+    var ltvcac = isFinite(ltv) && (q.cac + q.onb) > 0 ? ltv / (q.cac + q.onb) : Infinity;
+    return { churned: churned, active: active, mrr: mrr, infra: infra, fees: fees, sup: sup, gm: gm, gmp: gmp,
+      acq: acq, onb: onb, cm: cm, cmp: cmp, cmu: cmu, fc: fc, ebit: ebit, ebitp: mrr ? ebit / mrr : 0,
+      bep: bep, bepMrr: bep * q.arpu, payback: payback, ltv: ltv, ltvcac: ltvcac, arr: mrr * 12 };
+  }
+  var B = calc(BASE);
+
+  // ---------- controls ----------
+  var ctl = document.getElementById('controls'), inputs = {}, vals = {};
+  DEFS.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g.g; ctl.appendChild(h);
+    g.items.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'ctl';
+      var tp = TIPS[it.id] || ['', ''];
+      d.innerHTML = '<div class="row"><span class="lbl" tabindex="0">' + it.label + '<span class="tip">' + tp[0] + '<i>Wzór: ' + tp[1] + '</i></span></span><span class="val"></span></div>' +
+        '<input type="range" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.base + '">';
+      var inp = d.querySelector('input'), v = d.querySelector('.val');
+      inputs[it.id] = inp; vals[it.id] = v;
+      inp.addEventListener('input', function () {
+        var old = P[it.id]; P[it.id] = parseFloat(inp.value);
+        if (it.id === DRV) rescale(old, P[it.id]);
+        update();
+      });
+      ctl.appendChild(d);
+    });
+  });
+  function rescale(oldN, newN) {
+    SC.forEach(function (c) {
+      var it = LABEL[c.id], ratio = sf(P[c.s], newN) / sf(P[c.s], oldN);
+      P[c.id] = Math.min(it.max, Math.max(it.min, P[c.id] * ratio));
+      inputs[c.id].value = P[c.id];
+    });
+  }
+  var gr = document.getElementById('growth'), up = document.getElementById('upsell');
+  document.getElementById('reset').addEventListener('click', function () {
+    for (var k in BASE) { P[k] = BASE[k]; inputs[k].value = BASE[k]; }
+    gr.value = 0; up.value = 0; update();
+  });
+  gr.addEventListener('input', update); up.addEventListener('input', update);
+
+  // ---------- charts ----------
+  Chart.defaults.color = '#8b92a0';
+  Chart.defaults.font.family = '"Times New Roman", Times, serif';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+  var GOLD = '#d4af37', BLUE = '#4f8dff', RED = '#ff6b6b', GREY = '#5b6270';
+  var axisZl = { ticks: { callback: function (v) { return nf0.format(v / 1000) + ' tys.'; } } };
+
+  var cW = new Chart(document.getElementById('cWaterfall'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var r = c.raw; return zl(Math.abs(r[1] - r[0])); } } } },
+      scales: { y: axisZl } }
+  });
+  var cB = new Chart(document.getElementById('cBep'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'Marża I (zł)', data: [], borderColor: GOLD, pointRadius: 0 },
+      { label: 'Koszty stałe + akwizycja (zł)', data: [], borderColor: RED, pointRadius: 0, borderDash: [6, 4] },
+      { label: 'BEP', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżąca liczba klientów', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf0.format(c.parsed.x) + ' klientów / ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'Aktywni klienci' } }, y: axisZl } }
+  });
+  var cM = new Chart(document.getElementById('cMix'), {
+    type: 'doughnut',
+    data: { labels: ['Chmura i API', 'Prowizje płatnicze', 'Wsparcie klienta', 'Akwizycja (CAC)', 'Onboarding', 'Koszty stałe', 'EBIT'],
+      datasets: [{ data: [], backgroundColor: ['#6b7280', '#ec4899', '#8b5cf6', BLUE, '#f59e0b', '#14b8a6', GOLD], borderColor: '#15161d', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + Math.max(b, 0); }, 0);
+          return c.label + ': ' + zl(c.raw) + ' (' + pc(c.raw / t) + ')'; } } } } }
+  });
+  var cA = new Chart(document.getElementById('cArpu'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'EBIT (zł)', data: [], borderColor: GOLD, backgroundColor: 'rgba(212,175,55,0.12)', fill: { target: 'origin' }, pointRadius: 0 },
+      { label: 'ARPU przy EBIT = 0', data: [], type: 'scatter', borderColor: '#fff', backgroundColor: '#fff', pointRadius: 6 },
+      { label: 'Bieżące ARPU', data: [], type: 'scatter', borderColor: BLUE, backgroundColor: BLUE, pointRadius: 6 } ] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + nf0.format(c.parsed.x) + ' zł / EBIT ' + zl(c.parsed.y); } } } },
+      scales: { x: { type: 'linear', title: { display: true, text: 'ARPU (zł / mies.)' } }, y: axisZl } }
+  });
+  var cP = new Chart(document.getElementById('cProj'), {
+    type: 'bar',
+    data: { labels: [], datasets: [
+      { label: 'EBIT miesięczny', data: [], backgroundColor: GOLD, borderRadius: 3, order: 2 },
+      { label: 'EBIT narastająco', data: [], type: 'line', borderColor: BLUE, backgroundColor: BLUE, tension: 0.25, pointRadius: 3, order: 1 } ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + zl(c.raw); } } } },
+      scales: { y: axisZl } }
+  });
+
+  // ---------- render ----------
+  function kpi(label, value, delta, hl, neg) {
+    return '<div class="stat' + (hl ? ' hl' : '') + '"><div class="value' + (neg ? ' neg' : '') + '">' + value + '</div><div class="label">' + label + '</div>' + (delta || '') + '</div>';
+  }
+  function dl(cur, base, kind) {
+    var d = cur - base; if (!isFinite(d)) return '';
+    var small = (kind === 'pp') ? 0.0005 : (kind === 'bep1' || kind === 'r1') ? 0.05 : 0.5;
+    if (Math.abs(d) < small) return '<div class="delta">= baza</div>';
+    var a = Math.abs(d), sg = d > 0 ? '+' : '−', txt;
+    if (kind === 'pp') txt = sg + nf1.format(a * 100) + ' p.p.';
+    else if (kind === 'bep1' || kind === 'r1') txt = sg + nf1.format(a);
+    else txt = sg + nf0.format(a) + (kind === 'zl' ? ' zł' : '');
+    var good = (kind === 'bep' || kind === 'bep1') ? d < 0 : d > 0;
+    return '<div class="delta ' + (good ? 'up' : 'down') + '">' + txt + ' vs baza</div>';
+  }
+
+  function update() {
+    var r = calc(P);
+    for (var k in vals) vals[k].textContent = fmt[LABEL[k].f](P[k]);
+
+    document.getElementById('kpis').innerHTML =
+      kpi('MRR netto / mies.', zl(r.mrr), dl(r.mrr, B.mrr, 'zl')) +
+      kpi('Aktywni klienci', nf0.format(r.active), dl(r.active, B.active, 'n')) +
+      kpi('Marża I (Gross Margin)', pc(r.gmp), dl(r.gmp, B.gmp, 'pp')) +
+      kpi('Marża II (CM %)', pc(r.cmp), dl(r.cmp, B.cmp, 'pp')) +
+      kpi('EBIT / mies.', zl(r.ebit), dl(r.ebit, B.ebit, 'zl'), true, r.ebit < 0) +
+      kpi('BEP (klienci)', isFinite(r.bep) ? nf0.format(r.bep) : 'brak', isFinite(r.bep) ? dl(r.bep, B.bep, 'bep') : '') +
+      kpi('CAC payback', isFinite(r.payback) ? fmt.mo(r.payback) : 'brak', isFinite(r.payback) ? dl(r.payback, B.payback, 'bep1') : '') +
+      kpi('LTV / CAC', isFinite(r.ltvcac) ? fmt.x(r.ltvcac) : 'brak', isFinite(r.ltvcac) ? dl(r.ltvcac, B.ltvcac, 'r1') : '', false, isFinite(r.ltvcac) && r.ltvcac < 3);
+
+    var rows = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    DEFS.forEach(function (g) { g.items.forEach(function (it) {
+      var ch = P[it.id] !== it.base;
+      rows += '<tr><td>' + it.label + '</td><td' + (ch ? ' style="color:var(--accent);font-weight:700"' : '') + '>' + fmt[it.f](P[it.id]) + '</td><td class="base">' + fmt[it.f](it.base) + '</td></tr>';
+    }); });
+    rows += '<tr class="key"><td>Suma kosztów stałych (FC)</td><td>' + zl(r.fc) + '</td><td class="base">' + zl(B.fc) + '</td></tr></tbody>';
+    document.getElementById('tAssump').innerHTML = rows;
+
+    var L = [
+      ['Utraceni klienci w miesiącu (churned)', 'churned', 'int'],
+      ['Aktywni płacący klienci w miesiącu', 'active', 'int'],
+      ['Przychód abonamentowy (MRR netto)', 'mrr', 'zl', 1],
+      ['Koszty chmury, serwerów i zewnętrznych API', 'infra', 'zl'],
+      ['Prowizje płatnicze i systemy bilingowe', 'fees', 'zl'],
+      ['Zmienne koszty wsparcia klienta (Support / CS)', 'sup', 'zl'],
+      ['Marża I (Gross Margin — marża produktowa)', 'gm', 'zl', 1],
+      ['Wskaźnik marży I (Gross Margin %)', 'gmp', 'pct'],
+      ['Koszty pozyskania nowych klientów (CAC × New Logos)', 'acq', 'zl'],
+      ['Koszty onboardingu nowych klientów', 'onb', 'zl'],
+      ['Marża II (Contribution Margin po akwizycji)', 'cm', 'zl', 1],
+      ['Wskaźnik marży II (CM %)', 'cmp', 'pct'],
+      ['Jednostkowa marża miesięczna na klienta przed CAC (CM_u)', 'cmu', 'zl2'],
+      ['Koszty stałe (FC — R&D + G&A)', 'fc', 'zl'],
+      ['Zysk operacyjny (EBIT)', 'ebit', 'zl', 1],
+      ['Próg rentowności ilościowy (BEP — aktywni klienci)', 'bep', 'int', 1],
+      ['Próg rentowności wartościowy (BEP — MRR netto)', 'bepMrr', 'zl', 1],
+      ['Okres zwrotu kosztu pozyskania klienta (CAC payback)', 'payback', 'mo'],
+      ['LTV / CAC', 'ltvcac', 'x']
+    ];
+    var h = '<thead><tr><th>Pozycja</th><th>Wartość</th><th>Excel (baza)</th></tr></thead><tbody>';
+    L.forEach(function (l) {
+      var f = fmt[l[2]], v = r[l[1]], b = B[l[1]];
+      h += '<tr' + (l[3] ? ' class="key"' : '') + '><td>' + l[0] + '</td><td' + (v < 0 ? ' class="neg"' : '') + '>' + (isFinite(v) ? f(v) : 'brak') + '</td><td class="base">' + (isFinite(b) ? f(b) : 'brak') + '</td></tr>';
+    });
+    document.getElementById('tPnl').innerHTML = h + '</tbody>';
+
+    // sensitivity: ARPU (cols) x CAC (rows)
+    var aCh = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2], cCh = [-0.25, -0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2, 0.25];
+    var grid = [], mx = 0;
+    cCh.forEach(function (c) { var row = []; aCh.forEach(function (a) {
+      var e = calc(P, { arpu: P.arpu * (1 + a), cac: P.cac * (1 + c) }).ebit; row.push(e); mx = Math.max(mx, Math.abs(e)); }); grid.push(row); });
+    var s = '<thead><tr><th>CAC ↓ / ARPU →</th>' + aCh.map(function (a) { return '<th>' + (a > 0 ? '+' : '') + Math.round(a * 100) + '%</th>'; }).join('') + '</tr></thead><tbody>';
+    grid.forEach(function (row, i) {
+      s += '<tr><td class="rowh">' + (cCh[i] > 0 ? '+' : '') + Math.round(cCh[i] * 100) + '%</td>';
+      row.forEach(function (e, j) {
+        var a = Math.min(Math.abs(e) / mx, 1) * 0.55 + 0.05;
+        var bg = e >= 0 ? 'rgba(34,197,94,' + a + ')' : 'rgba(255,107,107,' + a + ')';
+        s += '<td style="background:' + bg + '"' + (cCh[i] === 0 && aCh[j] === 0 ? ' class="cur"' : '') + '>' + nf0.format(e) + '</td>';
+      });
+      s += '</tr>';
+    });
+    document.getElementById('tSens').innerHTML = s + '</tbody>';
+
+    // waterfall
+    var steps = [r.infra, r.fees, r.sup, r.acq, r.onb, r.fc], d = [[0, r.mrr]], col = [BLUE], run = r.mrr;
+    steps.forEach(function (c) { d.push([run - c, run]); run -= c; col.push(GREY); });
+    d.push([Math.min(0, run), Math.max(0, run)]); col.push(run >= 0 ? GOLD : RED);
+    cW.data.labels = ['MRR', 'Chmura i API', 'Prowizje', 'Wsparcie', 'Akwizycja (CAC)', 'Onboarding', 'Koszty stałe', 'EBIT'];
+    cW.data.datasets[0].data = d; cW.data.datasets[0].backgroundColor = col; cW.update('none');
+
+    // BEP
+    var maxC = Math.max(r.active, isFinite(r.bep) ? r.bep : 0) * 1.5, pts = [], fcl = [], fixedAcq = r.fc + r.acq + r.onb;
+    for (var i = 0; i <= 40; i++) { var x = maxC * i / 40; pts.push({ x: x, y: r.cmu * x }); fcl.push({ x: x, y: fixedAcq }); }
+    cB.data.datasets[0].data = pts; cB.data.datasets[1].data = fcl;
+    cB.data.datasets[2].data = isFinite(r.bep) ? [{ x: r.bep, y: fixedAcq }] : [];
+    cB.data.datasets[3].data = [{ x: r.active, y: r.cmu * r.active }];
+    cB.update('none');
+
+    cM.data.datasets[0].data = [r.infra, r.fees, r.sup, r.acq, r.onb, r.fc, Math.max(r.ebit, 0)];
+    cM.update('none');
+
+    // EBIT vs ARPU
+    var lo = P.arpu * 0.7, hi = P.arpu * 1.6, ap = [];
+    for (var j = 0; j <= 60; j++) { var ax = lo + (hi - lo) * j / 60; ap.push({ x: ax, y: calc(P, { arpu: ax }).ebit }); }
+    var slope = r.active * (1 - P.comm), arpuBE = slope > 0 ? P.arpu - r.ebit / slope : null;
+    cA.data.datasets[0].data = ap;
+    cA.data.datasets[1].data = arpuBE !== null && arpuBE >= lo && arpuBE <= hi ? [{ x: arpuBE, y: 0 }] : [];
+    cA.data.datasets[2].data = [{ x: P.arpu, y: r.ebit }];
+    cA.update('none');
+
+    // 12-month growth scenario
+    var g = parseFloat(gr.value) / 100, u = parseFloat(up.value) / 100;
+    document.getElementById('gVal').textContent = '+' + nf1.format(g * 100) + '% m/m';
+    document.getElementById('uVal').textContent = '+' + nf2.format(u * 100) + '% m/m';
+    var lab = [], me = [], cum = [], c = 0, cust = P.start, firstPos = null;
+    for (var m = 0; m < 12; m++) {
+      var mr = calc(P, { start: cust, new: P.new * Math.pow(1 + g, m), arpu: P.arpu * Math.pow(1 + u, m) });
+      c += mr.ebit; lab.push('M' + (m + 1)); me.push(mr.ebit); cum.push(c);
+      if (firstPos === null && mr.ebit >= 0) firstPos = m + 1;
+      cust = mr.active;
+    }
+    cP.data.labels = lab; cP.data.datasets[0].data = me; cP.data.datasets[1].data = cum; cP.update('none');
+    document.getElementById('projNote').textContent = 'Rozszerzenie modelu: rosnąca liczba nowych klientów i wzrost ARPU (nowe plany taryfowe) przy bieżącym churnie. ' +
+      (firstPos === null ? 'W ciągu 12 miesięcy EBIT miesięczny nie przekracza zera.' : 'EBIT miesięczny przekracza zero od miesiąca M' + firstPos + '.');
+  }
+  update();
+})();
+</script>
+</body>
+</html>
